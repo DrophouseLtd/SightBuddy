@@ -53,7 +53,6 @@ class VoiceInputService(
     private val localGemma: LocalGemma? = null,
     /** The user's speech recognition choice in Settings. */
     private val sttChoice: () -> SttChoice = { SttChoice.WHISPER },
-    private val appLanguage: String = java.util.Locale.getDefault().language,
 ) {
 
     sealed class SttEvent {
@@ -81,9 +80,9 @@ class VoiceInputService(
     /** Which engine runs right now, from the choice and what is installed and loaded. */
     private fun effectiveChoice(): SttChoice = SttChoice.effective(
         chosen = sttChoice(),
-        whisperReady = engine != null && com.example.sightbuddy.core.LanguageStore.supportsWhisper(appLanguage),
+        whisperReady = engine != null,
         gemmaInstalled = localGemma?.installed == true,
-        english = appLanguage == com.example.sightbuddy.core.LanguageStore.LANG_EN,
+        english = Locale.getDefault().language == "en",
     )
 
     private fun usingGemma(): Boolean = effectiveChoice() == SttChoice.GEMMA
@@ -162,9 +161,6 @@ class VoiceInputService(
     private var engine: WhisperEngine? = null
 
     private val engineLoadStarted = AtomicBoolean(false)
-    private val engineLock = Any()
-    @Volatile
-    private var closed = false
 
     @Volatile
     private var recordJob: Job? = null
@@ -215,24 +211,21 @@ class VoiceInputService(
 
     /** Load the Whisper engine when model files are available. Single-flight. */
     fun loadEngineIfReady() {
-        // Load only for languages explicitly supported by this app.
-        if (!com.example.sightbuddy.core.LanguageStore.supportsWhisper(appLanguage)) return
+        // The bundled model is Whisper base.en — English only. In any other app
+        // language stay on the system recogniser, which does support it.
+        if (Locale.getDefault().language != "en") return
         if (!models.isReady() || !engineLoadStarted.compareAndSet(false, true)) return
         scope.launch {
             // Only files that have matched their SHA-256 are handed out: files from
             // an earlier version are hashed here once. One that fails is deleted and
             // the download is offered again; until then the system recogniser.
             val files = withContext(Dispatchers.IO) { models.verifiedFiles() }
-            val loaded = files?.let { WhisperEngine.load(it, appLanguage) }
-            synchronized(engineLock) {
-                if (closed) {
-                    loaded?.release()
-                } else if (loaded != null) {
-                    engine = loaded
-                    _whisperReady.value = true
-                } else {
-                    engineLoadStarted.set(false)
-                }
+            val loaded = files?.let { WhisperEngine.load(it) }
+            if (loaded != null) {
+                engine = loaded
+                _whisperReady.value = true
+            } else {
+                engineLoadStarted.set(false) // allow a later retry
             }
         }
     }
@@ -241,17 +234,16 @@ class VoiceInputService(
      * Drops the loaded Whisper engine so its model files can be deleted; the
      * system recogniser takes over. Refused while a recording is using it.
      */
-    fun unloadEngine(): Boolean = synchronized(engineLock) {
-        if (recordJob?.isActive == true || (engineLoadStarted.get() && engine == null)) return@synchronized false
+    fun unloadEngine(): Boolean {
+        if (recordJob?.isActive == true) return false
         engine?.release()
         engine = null
         _whisperReady.value = false
         engineLoadStarted.set(false)
-        true
+        return true
     }
 
-    fun startListening() = synchronized(engineLock) {
-        if (closed) return@synchronized
+    fun startListening() {
         _lastError.value = 0
         recordingGate.reset()
         takeAudioFocus()
@@ -265,9 +257,9 @@ class VoiceInputService(
         val eng = engine?.takeIf { usingWhisper() }
         if (cloud == null && gemma == null && eng == null) {
             legacy.startListening()
-            return@synchronized
+            return
         }
-        if (recordJob?.isActive == true) return@synchronized
+        if (recordJob?.isActive == true) return
         stopRequested = false
         _isListening.value = true
         recordJob = scope.launch {
@@ -415,7 +407,6 @@ class VoiceInputService(
                 pos += chunk.size
             }
             val text = withContext(Dispatchers.Default) { eng.transcribe(samples) }
-            if (closed || recordingGate.discardsTranscript()) return
             if (text.isBlank()) {
                 finishWithError()
             } else {
@@ -546,21 +537,11 @@ class VoiceInputService(
     }
 
     fun shutdown() {
-        val retiring = synchronized(engineLock) {
-            closed = true
-            stopRequested = true
-            recordingGate.discardPending()
-            val old = engine to recordJob
-            engine = null
-            _whisperReady.value = false
-            old
-        }
-        // Cancellation does not interrupt blocking JNI. Completion, unlike a
-        // cancellation request, guarantees that VAD/decode no longer uses it.
-        retireEngineAfter(retiring.second) { retiring.first?.release() }
+        stopRequested = true
         scope.cancel()
         legacy.shutdown()
-        releaseAudioFocus()
+        engine?.release()
+        engine = null
     }
 
     companion object {

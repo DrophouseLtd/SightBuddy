@@ -27,9 +27,7 @@ class LanguageStore(context: Context) {
 
     fun isFinnish(): Boolean = language() == LANG_FI
 
-    fun isEnglish(): Boolean = language() == LANG_EN
-
-    fun supportsWhisper(): Boolean = supportsWhisper(language())
+    fun isEnglish(): Boolean = isEnglishLanguageTag(language())
 
     fun setLanguage(tag: String) {
         prefs.edit().putString(KEY_LANGUAGE, tag).apply()
@@ -43,7 +41,7 @@ class LanguageStore(context: Context) {
         const val LANG_FI = "fi"
         const val LANG_PL = "pl"
 
-        fun supportsWhisper(tag: String): Boolean = tag in setOf(LANG_EN, LANG_FI, LANG_PL)
+        fun isEnglishLanguageTag(tag: String): Boolean = tag == LANG_EN
 
         fun nextLanguage(tag: String): String = when (tag) {
             LANG_EN -> LANG_FI

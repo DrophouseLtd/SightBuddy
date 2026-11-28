@@ -9,6 +9,14 @@ import org.junit.Test
 
 class PolishLanguageTest {
     @Test
+    fun onlyEnglishSelectsEnglishOnlySpeech() {
+        assertTrue(LanguageStore.isEnglishLanguageTag("en"))
+        org.junit.Assert.assertFalse(LanguageStore.isEnglishLanguageTag("pl"))
+        org.junit.Assert.assertFalse(LanguageStore.isEnglishLanguageTag("fi"))
+        org.junit.Assert.assertFalse(LanguageStore.isEnglishLanguageTag("unknown"))
+    }
+
+    @Test
     fun cycleContainsAllThreeLanguages() {
         assertEquals("fi", LanguageStore.nextLanguage("en"))
         assertEquals("pl", LanguageStore.nextLanguage("fi"))

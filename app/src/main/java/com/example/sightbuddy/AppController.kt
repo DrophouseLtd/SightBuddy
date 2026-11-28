@@ -398,6 +398,8 @@ class AppController(
     // Torch is runtime-only: off on every launch, and forced off whenever the app
     // is backgrounded (pauseForBackground unbinds the camera, which clears it).
     var torchOn by mutableStateOf(false)
+    // On-device Whisper ships as base.en — English only. In any other language the
+    // app stays on the system recogniser: no download prompt, no Settings row.
     var showHelp by mutableStateOf(false)
     var helpContent by mutableStateOf<HelpContent?>(null)
     /** Text chat's text in view: read out, and shown over the camera while Preview is on. */
@@ -609,15 +611,14 @@ class AppController(
         }
     // Follows the free space, as the remembered value it replaces did: reading
     // the RAM is a call into the system.
-    private var deviceTierFor: Pair<Long, String>? = null
+    private var deviceTierFor: Long? = null
     private var deviceTierRead = ModelSetup.Tier.NONE
     val deviceTier: ModelSetup.Tier
         get() {
             val space = freeSpace
-            val key = space to languageStore.language()
-            if (key != deviceTierFor) {
-                deviceTierFor = key
-                deviceTierRead = if (languageStore.supportsWhisper()) ModelSetup.tier(ModelSetup.totalRamBytes(context), space, english = english) else ModelSetup.Tier.NONE
+            if (space != deviceTierFor) {
+                deviceTierFor = space
+                deviceTierRead = ModelSetup.tier(ModelSetup.totalRamBytes(context), space, english = english)
             }
             return deviceTierRead
         }
@@ -627,9 +628,9 @@ class AppController(
         gemmaDownloadPercent == null && sttModelDownloadState !is SttModelManager.DownloadState.Downloading
     val effectiveStt get() = SttChoice.effective(
         chosen = SttChoice.fromKey(sttChoiceKey),
-        whisperReady = languageStore.supportsWhisper() && voiceInputService.whisperReady.value,
+        whisperReady = sttModelsReady,
         gemmaInstalled = gemmaInstalled,
-        english = english,
+        english = languageStore.isEnglish(),
     )
     suspend fun syncGemmaLoaded() {
         val forSpeech = effectiveStt == SttChoice.GEMMA
@@ -652,8 +653,8 @@ class AppController(
     val cloudSttEnabled get() = settingsManager.cloudStt.value
     val speech get() = run {
         SpeechAvailability(
-            modelServesLanguage = languageStore.supportsWhisper(),
-            modelDownloaded = voiceInputService.whisperReady.value,
+            modelServesLanguage = languageStore.isEnglish(),
+            modelDownloaded = sttModelsReady || gemmaInstalled,
             cloudEnabled = cloudSttEnabled && apiAllowed,
             localEnabled = effectiveStt != SttChoice.ANDROID,
         )

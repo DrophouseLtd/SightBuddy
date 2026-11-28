@@ -28,8 +28,8 @@ class SttChoiceTest {
     }
 
     @Test
-    fun multilingualWhisperWorksOutsideEnglish() {
-        assertEquals(WHISPER, eff(WHISPER, whisper = true, gemma = true, english = false))
+    fun otherLanguagesAlwaysUseAndroid() {
+        assertEquals(ANDROID, eff(WHISPER, whisper = true, gemma = true, english = false))
     }
 
     @Test
