@@ -20,7 +20,7 @@ feedback_detail_chip: Procesor
 
 feedback_detail_memory: Pamięć
 
-feedback_detail_thermal: Stan nagrzania urządzenia
+feedback_detail_thermal: Temperatura urządzenia
 
 feedback_detail_last_exit: Ostatnie zakończenie działania aplikacji
 
