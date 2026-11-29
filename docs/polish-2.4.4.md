@@ -32,10 +32,10 @@ feedback_ai_off: model pobrany, AI wyłączone
 
 feedback_ai_not_loaded: model pobrany, ale jeszcze niezaładowany do pamięci
 
-feedback_ai_loaded: Układ graficzny (GPU), czas ładowania modelu: %1$s s, czas przygotowania do pracy: %2$s s
+feedback_ai_loaded: GPU, ładowanie: %1$s s, przygotowanie: %2$s s
 
 feedback_ai_failed: nie udało się uruchomić AI: %1$s
 
 feedback_memory_value: %1$s, wolna pamięć: %2$s, w pamięci wymiany: %3$s
 
-feedback_ai_problems_value: liczba zatrzymań aplikacji: %1$d, zawieszeń: %2$d, nieudanych uruchomień AI: %3$d, przerw w działaniu TalkBacka: %4$d
+feedback_ai_problems_value: zatrzymania aplikacji: %1$d, zawieszenia: %2$d, nieudane uruchomienia AI: %3$d, przerwy w działaniu TalkBacka: %4$d
