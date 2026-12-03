@@ -145,13 +145,13 @@
     <string name="settings_section_features">Toiminnot — näytä karusellissa</string>
     <string name="settings_section_prefs">Käyttäjäasetukset</string>
     <string name="settings_section_privacy">Yksityisyys</string>
-    <string name="settings_api_key">OpenAI API-avain</string>
+    <string name="settings_api_key">%1$s API-avain</string>
     <string name="settings_use_api">Käytä API:a</string>
-    <string name="settings_use_api_desc">Käytä OpenAI:n APIa (etusijalla paikalliseen tekoälyyn nähden, jos molemmat tekoälykytkimet ovat päällä). Kun pois päältä, OpenAI:lle ei lähetetä mitään</string>
+    <string name="settings_use_api_desc">Käytä %1$s:n APIa (etusijalla paikalliseen tekoälyyn nähden, jos molemmat tekoälykytkimet ovat päällä). Kun pois päältä, %1$s:lle ei lähetetä mitään</string>
     <string name="settings_api_key_desc_set">Avain tallennettu. Tekoälytoiminnot ovat käytössä. Napauta vaihtaaksesi tai poistaaksesi</string>
-    <string name="settings_api_key_desc_unset">Lisää oma OpenAI API-avain ottaaksesi käyttöön kuva chatin ja tekoälykysymykset</string>
-    <string name="settings_api_key_cd_set">OpenAI API-avain. Avain on tallennettu ja tekoälytoiminnot ovat käytössä</string>
-    <string name="settings_api_key_cd_unset">OpenAI API-avain. Ei asetettu. Oma avain ottaa tekoälytoiminnot käyttöön</string>
+    <string name="settings_api_key_desc_unset">Lisää oma %1$s API-avain ottaaksesi käyttöön kuva chatin ja tekoälykysymykset</string>
+    <string name="settings_api_key_cd_set">%1$s API-avain. Avain on tallennettu ja tekoälytoiminnot ovat käytössä</string>
+    <string name="settings_api_key_cd_unset">%1$s API-avain. Ei asetettu. Oma avain ottaa tekoälytoiminnot käyttöön</string>
     <string name="settings_api_key_action_set">vaihda tai poista avain</string>
     <string name="settings_api_key_action_unset">lisää avain</string>
     <string name="settings_stt_models">Whisper-puheentunnistus</string>
@@ -253,8 +253,8 @@
     <string name="settings_licences">Avoimen lähdekoodin lisenssit</string>
     <string name="settings_licences_desc">Ohjelmistot ja mallit, joiden varaan Sight Buddy on rakennettu</string>
     <string name="settings_opens_in_browser">Avautuu selaimessa</string>
-    <string name="settings_api_dialog_body">Avaimesi tallennetaan salattuna tähän laitteeseen ja lähetetään vain OpenAI:lle. Käyttö laskutetaan omalta OpenAI-tililtäsi.</string>
-    <string name="settings_api_input_cd">API-avaimen syöttökenttä. Liitä OpenAI API-avaimesi.</string>
+    <string name="settings_api_dialog_body">Avaimesi tallennetaan salattuna tähän laitteeseen ja lähetetään vain %1$s:lle. Käyttö laskutetaan omalta %1$s-tililtäsi.</string>
+    <string name="settings_api_input_cd">API-avaimen syöttökenttä. Liitä %1$s API-avaimesi.</string>
     <string name="settings_api_input_replace_cd">Uuden API-avaimen syöttökenttä. Liitä avain korvataksesi tallennetun.</string>
     <string name="settings_api_placeholder">Liitä avaimesi: sk-…</string>
     <string name="settings_api_placeholder_replace">Liitä uusi avain korvataksesi nykyisen</string>
@@ -334,7 +334,7 @@
     <string name="spoken_processing_error">Käsittelyssä tapahtui virhe. Yritä uudelleen.</string>
     <string name="spoken_generic_error">Tapahtui virhe. Yritä uudelleen.</string>
     <string name="spoken_scan_document_first">Skannaa ensin asiakirja suuntaamalla kamera tekstiin.</string>
-    <string name="error_no_network">Yhteyttä OpenAI-palveluun ei saatu. Tarkista verkkoyhteytesi.</string>
+    <string name="error_no_network">Yhteyttä %1$s-palveluun ei saatu. Tarkista verkkoyhteytesi.</string>
     <string name="model_fast_label">Nopea</string>
     <string name="model_fast_desc">Nopein ja edullisin. Sopii yksinkertaisiin kysymyksiin</string>
     <string name="model_balanced_label">Tasapainoinen</string>
@@ -346,9 +346,9 @@
     <string name="error_too_long">Anteeksi, viestisi oli liian pitkä. Voisitko tiivistää sen?</string>
     <string name="error_chat_full">Tämä keskustelu on saavuttanut enimmäispituutensa. Voit tallentaa sen kohdasta Lisää, Tallenna. Ota uusi kuva aloittaaksesi uuden keskustelun.</string>
     <string name="error_local_failed">Laitteen oma malli ei pystynyt vastaamaan. Yritä uudelleen.</string>
-    <string name="error_no_api_key">API-avainta ei ole asetettu. Lisää OpenAI API-avaimesi asetuksissa käyttääksesi tekoälytoimintoja.</string>
-    <string name="error_key_rejected">OpenAI API-avaimesi hylättiin. Tarkista se asetuksista.</string>
-    <string name="error_rate_limited">OpenAI-käyttöraja tai kulukatto on saavutettu. Yritä myöhemmin uudelleen.</string>
+    <string name="error_no_api_key">API-avainta ei ole asetettu. Lisää %1$s API-avaimesi asetuksissa käyttääksesi tekoälytoimintoja.</string>
+    <string name="error_key_rejected">%1$s API-avaimesi hylättiin. Tarkista se asetuksista.</string>
+    <string name="error_rate_limited">%1$s-käyttöraja tai kulukatto on saavutettu. Yritä myöhemmin uudelleen.</string>
     <string name="error_service">Tekoälypalvelun virhe (%1$d). Yritä uudelleen.</string>
     <string name="spoken_image_processing_error">Kuvan käsittelyssä tapahtui virhe. Yritä uudelleen.</string>
     <string name="spoken_ask_about_image">Esitä kysymys kuvasta.</string>
@@ -427,4 +427,5 @@
     <string name="cloud_stt_local_enable_cd">Käytä maksullista OpenAI-puheentunnistusta ilmaisen laitteella toimivan mallin sijaan</string>
     <string name="cloud_stt_local_decline">Pidä ilmainen malli</string>
     <string name="cloud_stt_local_decline_cd">Jatka ilmaisella laitteella toimivalla puheentunnistuksella</string>
+    <string name="cloud_provider_description">Pilvipalvelu. Kun pilvitekoäly on käytössä, keskustelun teksti ja kuvat lähetetään palveluun %1$s. Käyttö laskutetaan tililtäsi.</string>
 </resources>

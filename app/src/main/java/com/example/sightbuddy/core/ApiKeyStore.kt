@@ -13,17 +13,22 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Stores the user's own OpenAI API key (bring-your-own-key mode).
- *
- * The key never leaves the device except in Authorization headers sent
- * directly to api.openai.com. At rest it is encrypted with an AES/GCM key
- * held in the Android Keystore (non-exportable, hardware-backed where
- * available), so the preference file alone is not enough to recover it.
- */
+enum class CloudProvider(val displayName: String, val chatUrl: String, val keyPreference: String) {
+    OPENAI("OpenAI", "https://api.openai.com/v1/chat/completions", "openai_api_key_enc"),
+    DEEPSEEK("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek_api_key_enc"),
+}
+
+/** Encrypted credentials are kept separately for each provider. */
 class ApiKeyStore(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    val provider = CloudProvider.entries.firstOrNull { it.name == prefs.getString("provider", null) }
+        ?: CloudProvider.OPENAI
+
+    fun selectProvider(value: CloudProvider) {
+        prefs.edit().putString("provider", value.name).apply()
+    }
 
     private val _keyPresent = MutableStateFlow(false)
     val keyPresent = _keyPresent.asStateFlow()
@@ -39,7 +44,7 @@ class ApiKeyStore(context: Context) {
     }
 
     fun getKey(): String {
-        val stored = prefs.getString(KEY_ENCRYPTED, null) ?: return ""
+        val stored = prefs.getString(provider.keyPreference, null) ?: return ""
         return try {
             val blob = Base64.decode(stored, Base64.NO_WRAP)
             val iv = blob.copyOfRange(0, GCM_IV_BYTES)
@@ -57,7 +62,7 @@ class ApiKeyStore(context: Context) {
     fun setKey(raw: String) {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) {
-            prefs.edit().remove(KEY_ENCRYPTED).apply()
+            prefs.edit().remove(provider.keyPreference).apply()
             _keyPresent.value = false
             _keyPreview.value = ""
             return
@@ -67,7 +72,7 @@ class ApiKeyStore(context: Context) {
             cipher.init(Cipher.ENCRYPT_MODE, secretKey())
             val blob = cipher.iv + cipher.doFinal(trimmed.toByteArray(Charsets.UTF_8))
             prefs.edit()
-                .putString(KEY_ENCRYPTED, Base64.encodeToString(blob, Base64.NO_WRAP))
+                .putString(provider.keyPreference, Base64.encodeToString(blob, Base64.NO_WRAP))
                 .apply()
             _keyPresent.value = true
             _keyPreview.value = preview(trimmed)
@@ -112,7 +117,6 @@ class ApiKeyStore(context: Context) {
 
         private const val TAG = "ApiKeyStore"
         private const val PREFS = "sight_buddy_api"
-        private const val KEY_ENCRYPTED = "openai_api_key_enc"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "sightbuddy_api_key"
         private const val TRANSFORM = "AES/GCM/NoPadding"

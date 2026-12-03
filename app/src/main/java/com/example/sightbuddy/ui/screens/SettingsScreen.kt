@@ -1,6 +1,7 @@
 package com.example.sightbuddy.ui.screens
 
 import com.example.sightbuddy.ui.theme.currentBrand
+import com.example.sightbuddy.core.CloudProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -86,6 +87,8 @@ fun SettingsScreen(
     whiteMode: Boolean,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
+    provider: CloudProvider = CloudProvider.OPENAI,
+    onProviderSelected: (CloudProvider) -> Unit = {},
     apiKeyPresent: Boolean = false,
     savedKeyPreview: String = "",
     onSaveApiKey: (String) -> Unit = {},
@@ -719,12 +722,25 @@ fun SettingsScreen(
                     SettingsSection(stringResource(R.string.settings_section_downloads), headerColor, downloadRows)
                 }
                 SettingsSection(stringResource(R.string.settings_section_cloud_ai), headerColor, buildList<SettingRow> {
+                    CloudProvider.entries.forEach { source ->
+                        add {
+                            SettingsChoiceRow(
+                                label = source.displayName,
+                                description = stringResource(R.string.cloud_provider_description, source.displayName),
+                                selected = source == provider,
+                                labelColor = labelColor,
+                                highContrast = highContrast,
+                                whiteMode = whiteMode,
+                                onClick = { onProviderSelected(source) },
+                            )
+                        }
+                    }
                     add {
                         SettingsNavRow(
-                            label = stringResource(R.string.settings_api_key),
+                            label = stringResource(R.string.settings_api_key, provider.displayName),
                             description = stringResource(
                                 if (apiKeyPresent) R.string.settings_api_key_desc_set
-                                else R.string.settings_api_key_desc_unset
+                                else R.string.settings_api_key_desc_unset, provider.displayName
                             ),
                             labelColor = labelColor,
                             highContrast = highContrast,
@@ -732,7 +748,7 @@ fun SettingsScreen(
                             onClick = { showApiKeyDialog = true },
                             contentDescription = stringResource(
                                 if (apiKeyPresent) R.string.settings_api_key_cd_set
-                                else R.string.settings_api_key_cd_unset
+                                else R.string.settings_api_key_cd_unset, provider.displayName
                             ),
                             action = stringResource(
                                 if (apiKeyPresent) R.string.settings_api_key_action_set
@@ -744,7 +760,7 @@ fun SettingsScreen(
                     if (apiKeyPresent) add {
                         SettingsToggle(
                             label = stringResource(R.string.settings_use_api),
-                            description = stringResource(R.string.settings_use_api_desc),
+                            description = stringResource(R.string.settings_use_api_desc, provider.displayName),
                             checked = useApi,
                             onCheckedChange = { settingsManager.setUseApi(it) },
                             labelColor = labelColor,
@@ -753,7 +769,7 @@ fun SettingsScreen(
                         )
                     }
                     // Model picker — one selected at a time. Costs go to the user's own key.
-                    if (apiKeyPresent && useApi) {
+                    if (apiKeyPresent && useApi && provider == CloudProvider.OPENAI) {
                         SettingsManager.LLM_MODEL_OPTIONS.forEach { option ->
                             add {
                                 SettingsChoiceRow(
@@ -847,6 +863,7 @@ fun SettingsScreen(
 
         if (showApiKeyDialog) {
             ApiKeyDialog(
+                provider = provider,
                 highContrast = highContrast,
                 whiteMode = whiteMode,
                 keyPresent = apiKeyPresent,
@@ -915,6 +932,7 @@ fun SettingsScreen(
 
 @Composable
 private fun ApiKeyDialog(
+    provider: CloudProvider,
     highContrast: Boolean,
     whiteMode: Boolean,
     keyPresent: Boolean,
@@ -924,7 +942,7 @@ private fun ApiKeyDialog(
     onDismiss: () -> Unit,
 ) {
     val apiInputCd = stringResource(
-        if (keyPresent) R.string.settings_api_input_replace_cd else R.string.settings_api_input_cd
+        if (keyPresent) R.string.settings_api_input_replace_cd else R.string.settings_api_input_cd, provider.displayName
     )
     val savedKeyCd = stringResource(R.string.settings_saved_key_cd, savedKeyPreview)
     val copyLabel = stringResource(R.string.settings_copy_saved_key)
@@ -953,7 +971,7 @@ private fun ApiKeyDialog(
         // Draws under the keyboard so imePadding below can make room for it.
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        DialogWindowTitle(stringResource(R.string.settings_api_key))
+        DialogWindowTitle(stringResource(R.string.settings_api_key, provider.displayName))
         // A key is not a password: keep password managers such as LastPass from
         // offering to fill or save it.
         val dialogView = LocalView.current
@@ -981,14 +999,14 @@ private fun ApiKeyDialog(
                     .padding(horizontal = 24.dp, vertical = 28.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.settings_api_key),
+                    text = stringResource(R.string.settings_api_key, provider.displayName),
                     style = MaterialTheme.typography.headlineSmall,
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.settings_api_dialog_body),
+                    text = stringResource(R.string.settings_api_dialog_body, provider.displayName),
                     style = MaterialTheme.typography.bodySmall,
                     color = textColor.copy(alpha = 0.8f),
                     lineHeight = 20.sp,

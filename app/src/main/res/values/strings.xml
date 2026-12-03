@@ -162,13 +162,13 @@ With looping off, the first and last features say when there is no feature furth
     <string name="settings_section_features">Features — show in carousel</string>
     <string name="settings_section_prefs">User preferences</string>
     <string name="settings_section_privacy">Privacy</string>
-    <string name="settings_api_key">OpenAI API key</string>
+    <string name="settings_api_key">%1$s API key</string>
     <string name="settings_use_api">Use API</string>
-    <string name="settings_use_api_desc">Use the OpenAI API (prioritized over local AI if both AI switches are on). When off, nothing is sent to OpenAI</string>
+    <string name="settings_use_api_desc">Use the %1$s API (prioritized over local AI if both AI switches are on). When off, nothing is sent to %1$s</string>
     <string name="settings_api_key_desc_set">Key saved. AI chat features enabled. Tap to change or remove</string>
-    <string name="settings_api_key_desc_unset">Add your own OpenAI API key to enable Image chat and AI questions</string>
-    <string name="settings_api_key_cd_set">OpenAI API key. A key is saved and AI features are enabled</string>
-    <string name="settings_api_key_cd_unset">OpenAI API key. Not set. Your own key enables AI features</string>
+    <string name="settings_api_key_desc_unset">Add your own %1$s API key to enable Image chat and AI questions</string>
+    <string name="settings_api_key_cd_set">%1$s API key. A key is saved and AI features are enabled</string>
+    <string name="settings_api_key_cd_unset">%1$s API key. Not set. Your own key enables AI features</string>
     <string name="settings_api_key_action_set">change or remove the key</string>
     <string name="settings_api_key_action_unset">add a key</string>
     <string name="settings_stt_models">Whisper speech recognition</string>
@@ -271,8 +271,8 @@ With looping off, the first and last features say when there is no feature furth
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_licences_desc">The software and models Sight Buddy is built on</string>
     <string name="settings_opens_in_browser">Opens in your browser</string>
-    <string name="settings_api_dialog_body">Your key is stored encrypted on this device and sent only to OpenAI. Usage is billed to your own OpenAI account.</string>
-    <string name="settings_api_input_cd">API key input field. Paste your OpenAI API key.</string>
+    <string name="settings_api_dialog_body">Your key is stored encrypted on this device and sent only to %1$s. Usage is billed to your own %1$s account.</string>
+    <string name="settings_api_input_cd">API key input field. Paste your %1$s API key.</string>
     <string name="settings_api_input_replace_cd">New API key input field. Paste a key to replace the saved one.</string>
     <string name="settings_api_placeholder">Paste your key: sk-…</string>
     <string name="settings_api_placeholder_replace">Paste a new key to replace it</string>
@@ -353,7 +353,7 @@ With looping off, the first and last features say when there is no feature furth
     <string name="spoken_processing_error">An error occurred while processing. Please try again.</string>
     <string name="spoken_generic_error">An error occurred. Please try again.</string>
     <string name="spoken_scan_document_first">Please scan a document first by pointing your camera at text.</string>
-    <string name="error_no_network">Could not reach OpenAI. Check your internet connection.</string>
+    <string name="error_no_network">Could not reach %1$s. Check your internet connection.</string>
     <string name="model_fast_label">Fast</string>
     <string name="model_fast_desc">Quickest and cheapest. Fine for simple questions</string>
     <string name="model_balanced_label">Balanced</string>
@@ -365,9 +365,9 @@ With looping off, the first and last features say when there is no feature furth
     <string name="error_too_long">Sorry, your message was too long. Can you summarize it?</string>
     <string name="error_chat_full">This chat has reached its maximum length. You can save it with Save chat under More. Capture again to start a new chat.</string>
     <string name="error_local_failed">The on-device model could not answer. Please try again.</string>
-    <string name="error_no_api_key">No API key set. Add your OpenAI API key in settings to use AI features.</string>
-    <string name="error_key_rejected">Your OpenAI API key was rejected. Please check it in settings.</string>
-    <string name="error_rate_limited">OpenAI rate limit or spending cap reached. Please try again later.</string>
+    <string name="error_no_api_key">No API key set. Add your %1$s API key in settings to use AI features.</string>
+    <string name="error_key_rejected">Your %1$s API key was rejected. Please check it in settings.</string>
+    <string name="error_rate_limited">%1$s rate limit or spending cap reached. Please try again later.</string>
     <string name="error_service">AI service error (%1$d). Please try again.</string>
     <string name="spoken_image_processing_error">An error occurred while processing the image. Please try again.</string>
     <string name="spoken_ask_about_image">Please ask a question about the image.</string>
@@ -448,4 +448,5 @@ With looping off, the first and last features say when there is no feature furth
     <string name="cloud_stt_local_enable_cd">Use the paid OpenAI speech recognition instead of the free on-device model</string>
     <string name="cloud_stt_local_decline">Keep the free model</string>
     <string name="cloud_stt_local_decline_cd">Keep using the free on-device speech recognition</string>
+    <string name="cloud_provider_description">Cloud provider. Chat text and images are sent to %1$s when cloud AI is enabled. Usage is billed to your account.</string>
 </resources>

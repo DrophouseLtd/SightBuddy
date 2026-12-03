@@ -5,7 +5,7 @@
 
 **A free, open-source assistive vision app for blind and low-vision Android users.**
 
-Point your phone's camera to hear your surroundings described, read printed text aloud, find objects, and identify colours and lighting. It runs **on your device**: the AI answers can come from a model you download once, with no account and no internet. If you would rather use OpenAI, you can, with **your own API key**. Either way there's no subscription, no ads, no accounts, and no server of ours in the middle.
+Point your phone's camera to hear your surroundings described, read printed text aloud, find objects, and identify colours and lighting. It runs **on your device**: the AI answers can come from a model you download once, with no account and no internet. If you would rather use OpenAI or DeepSeek, you can, with **your own API key**. Either way there's no subscription, no ads, no accounts, and no server of ours in the middle.
 
 App page: **[drophouse.uk/products/sightbuddy](https://www.drophouse.uk/products/sightbuddy/)** · Want to help? See **[CONTRIBUTING.md](CONTRIBUTING.md)** and the [open issues](../../issues).
 
@@ -59,7 +59,9 @@ Image chat and the AI answers in Text chat need one of two things. Everything el
 2. **Set a hard limit** on your OpenAI account (Billing → Limits → "Set a monthly budget", and enable **Enforce hard limit**). A soft limit only emails you; a hard limit stops requests. Do this before you paste the key anywhere.
 3. In Sight Buddy: **Settings → OpenAI API key → paste → Save**.
 
-**The key is yours to look after.** Sight Buddy stores it encrypted on your device (Android Keystore) and sends it only to OpenAI, but the account, the spending and the key's safety are between you and OpenAI. If that is not something you want to manage, skip it: the on-device model needs no key, and every other feature works without one.
+**Or use DeepSeek.** In Settings → Advanced → Cloud AI, select DeepSeek and save your DeepSeek API key. Image chat, text chat and object queries use `deepseek-flash`. Keys are stored separately for each provider.
+
+**The key is yours to look after.** Sight Buddy stores it encrypted on your device (Android Keystore) and sends it only to the provider it belongs to. You manage spending in your provider account. If that is not something you want to manage, skip it: the on-device model needs no key, and every other feature works without one.
 
 With both available, the **Use API** switch in Settings decides; with it off, or with no connection, the phone's own model answers. Remove the key any time and the phone's own model keeps working.
 
@@ -73,12 +75,12 @@ With both available, the **Use API** switch in Settings decides; with it off, or
 
 ## Privacy: what leaves the phone
 
-With a key saved, four things can go to OpenAI, and only at the moment you ask for them:
+With cloud AI enabled, the selected provider (OpenAI or DeepSeek) receives data for the feature you use:
 
 - **Image chat:** the captured photo and your question.
 - **Text chat:** the text read from your capture (not the image itself) and your question.
 - **Find objects:** the spoken phrase, *only* when the app can't match it to a known object locally. No image is sent.
-- **Speech recognition:** only if you switch on OpenAI transcription in Settings, the recorded audio.
+- **Speech recognition:** only with OpenAI selected and if you switch on OpenAI transcription in Settings, the recorded audio.
 
 **With no key saved, the app makes no AI requests at all.**
 
@@ -96,7 +98,7 @@ No analytics of ours, no ads, no accounts. The full policy is on the [app page](
 Sight Buddy started as a commercial project and ran as an open beta on Google Play. We decided it should not be a paid product, took the server down, and opened the source instead. It is still built and released: this is not an archive.
 
 - **No subscription and no ads, ever.** The app contains no billing code and no advertising SDKs, and the advertising-ID permissions are explicitly stripped from the manifest.
-- **Nothing runs through us.** There is no server of ours at all. The AI runs on your phone, or on your own OpenAI account if you choose that.
+- **Nothing runs through us.** There is no server of ours at all. The AI runs on your phone, or through the cloud provider you select.
 - **It's yours to fork.** MIT licensed.
 
 ## What's technically interesting here

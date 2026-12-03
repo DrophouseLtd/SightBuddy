@@ -300,6 +300,7 @@ class AppController(
     /** The composition's scope: work started here ends with the screen. */
     private val scope: CoroutineScope,
     /** Saveable in the composable, so they survive the recreate a language change causes. */
+    settingsOpenState: MutableState<Boolean>,
     startupPermissionsAskedState: MutableState<Boolean>,
     termsPermissionRetriedState: MutableState<Boolean>,
     initiallyInForeground: Boolean,
@@ -394,7 +395,7 @@ class AppController(
     }
     var termsAccepted by mutableStateOf(termsStore.hasAcceptedTerms())
     var activeMode by mutableStateOf<String?>(null)
-    var showSettings by mutableStateOf(false)
+    var showSettings by settingsOpenState
     // Torch is runtime-only: off on every launch, and forced off whenever the app
     // is backgrounded (pauseForBackground unbinds the camera, which clears it).
     var torchOn by mutableStateOf(false)
@@ -1116,7 +1117,7 @@ class AppController(
     // Always offered, so the setting can always be found and turned off. It used
     // to hide once the free model was installed, which meant someone who had turned
     // it on earlier could not see what they were still paying for.
-    val cloudSttOffered get() = true
+    val cloudSttOffered get() = cloudTranscriber.isConfigured()
 
     // The service only uses it when the user has said yes and a key exists.
     suspend fun syncCloudTranscriber() {
@@ -1132,7 +1133,7 @@ class AppController(
      */
     suspend fun offerCloudStt() {
         if (showTerms || onboardingBlocking) return
-        if (cloudSttAsked || cloudSttEnabled || !apiAllowed) return
+        if (!cloudSttOffered || cloudSttAsked || cloudSttEnabled || !apiAllowed) return
         // Anyone not already running the on-device model: every non-English user,
         // and English users who have not downloaded it. Someone already on Whisper
         // has the good path for free and is not asked to pay for another.

@@ -13,17 +13,9 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Sends Chat Completions requests **directly to OpenAI** using the user's own
- * API key (bring-your-own-key mode). No proxy, no server of ours — usage and
- * billing go straight to the user's OpenAI account.
- *
- * Also the one place that decides where an answer comes from: OpenAI when the
- * user allows it and the device is online, otherwise the on-device model.
- *
- * **Privacy gate.** [apiAllowed] is the user's "Use API" switch. While it is
- * off, [isConfigured] is false, [apiKey] is empty and no request can be built,
- * whatever key is stored. Every OpenAI call in the app (chat and transcription)
- * goes through this class, so this is the only gate there has to be.
+ * Routes chat to the selected cloud provider when the API is enabled and online,
+ * or to the configured on-device model. Each instance is bound to one provider
+ * and its key store. Only the OpenAI route exposes a key for audio transcription.
  */
 class OpenAiTransport(
     private val apiKeyProvider: () -> String,
@@ -33,6 +25,7 @@ class OpenAiTransport(
     /** The on-device model, or null when it is not installed. */
     @Volatile var local: LocalAnswerer? = null,
     /** The user's "Use local chat AI" switch. */
+    val provider: CloudProvider = CloudProvider.OPENAI,
     private val localAllowed: () -> Boolean = { true },
 ) {
 
@@ -80,16 +73,21 @@ class OpenAiTransport(
     fun answersOnDevice(): Boolean = !(isConfigured() && online()) && usableLocal() != null
 
     /** The user's key, for requests this class does not build itself. Empty while the API is off. */
-    fun apiKey(): String = if (apiAllowed()) apiKeyProvider().trim() else ""
+    fun apiKey(): String = if (provider == CloudProvider.OPENAI && apiAllowed()) apiKeyProvider().trim() else ""
 
     fun buildChatCompletionsRequest(openAiRequestBody: JSONObject): Request {
         // Last line of defence: nothing reaches OpenAI while the user has said no.
-        check(isConfigured()) { "OpenAI request built while the API is not allowed" }
+        check(isConfigured()) { "Cloud request built while the API is unavailable" }
+        val body = if (provider == CloudProvider.DEEPSEEK) {
+            JSONObject(openAiRequestBody.toString())
+                .put("model", "deepseek-flash")
+                .put("thinking", JSONObject().put("type", "disabled"))
+        } else openAiRequestBody
         return Request.Builder()
-            .url(CHAT_COMPLETIONS_URL)
+            .url(provider.chatUrl)
             .addHeader("Authorization", "Bearer ${apiKeyProvider().trim()}")
             .addHeader("Content-Type", "application/json")
-            .post(openAiRequestBody.toString().toRequestBody(jsonMedia))
+            .post(body.toString().toRequestBody(jsonMedia))
             .build()
     }
 
@@ -97,7 +95,6 @@ class OpenAiTransport(
         /** Logcat tag saying where each answer came from. */
         const val ROUTE_TAG = "AI-ROUTE"
 
-        private const val CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions"
 
         /**
          * Appended to every LLM system prompt. The model must weigh user safety in all replies.
@@ -214,7 +211,7 @@ class OpenAiTransport(
                 Log.i(ROUTE_TAG, "$logTag: nothing available")
                 return if (transport.apiAllowed()) transport.errors.noKey else transport.errors.apiOff
             }
-            Log.i(ROUTE_TAG, "$logTag: OpenAI")
+            Log.i(ROUTE_TAG, "$logTag: ${transport.provider.displayName}")
             val request = transport.buildChatCompletionsRequest(openAiRequestBody)
             val call = httpClient.newCall(request)
             registerCall(call)

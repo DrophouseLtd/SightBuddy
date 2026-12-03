@@ -1,6 +1,7 @@
 package com.example.sightbuddy.core.stt
 
 import android.util.Log
+import com.example.sightbuddy.core.CloudProvider
 import com.example.sightbuddy.core.OpenAiTransport
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -34,7 +35,7 @@ class CloudTranscriber(private val transport: OpenAiTransport) {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    fun isConfigured(): Boolean = transport.isConfigured()
+    fun isConfigured(): Boolean = transport.provider == CloudProvider.OPENAI && transport.isConfigured()
 
     /**
      * Blocking. [pcm] is signed 16-bit mono at [sampleRate]; [language] is an
@@ -44,7 +45,7 @@ class CloudTranscriber(private val transport: OpenAiTransport) {
      * announcing an error the user cannot act on.
      */
     fun transcribe(pcm: ShortArray, sampleRate: Int, language: String): String? {
-        if (!transport.isConfigured()) {
+        if (!isConfigured()) {
             Log.w(TAG, "No API key; cannot transcribe")
             return null
         }
