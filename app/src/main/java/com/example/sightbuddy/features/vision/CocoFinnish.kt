@@ -1,30 +1,13 @@
 package com.example.sightbuddy.features.vision
 
-import java.util.Locale
+/** Finnish names for the COCO objects, and the forms people say ([CocoLanguage]). */
+object CocoFinnish : CocoLanguage {
 
-/**
- * Finnish voice aliases and localized display names for the COCO objects.
- *
- * Detector identifiers remain English. Display names and voice aliases are
- * localized for Finnish and Polish; selected target IDs remain unchanged.
- */
-object CocoFinnish {
+    override fun displayName(label: String): String = NAMES[label] ?: label
 
-    fun isActive(): Boolean = Locale.getDefault().language == "fi"
+    override val aliases: Map<String, String> get() = ALIASES
 
-    /** Localized display words; detector IDs and the Finnish voice aliases stay unchanged. */
-    fun displayName(label: String): String = when (Locale.getDefault().language) {
-        "pl" -> PolishObjectNames.displayName(label)
-        "fi" -> NAMES[label] ?: label
-        else -> label
-    }
-
-    /** Finnish or Polish voice aliases, selected by the active language. */
-    fun aliases(): Map<String, String> = when (Locale.getDefault().language) {
-        "fi" -> ALIASES
-        "pl" -> PolishObjectNames.aliases
-        else -> emptyMap()
-    }
+    override val sameAsEnglish = setOf("frisbee", "pizza")
 
     /** English COCO label -> Finnish name shown and spoken. */
     private val NAMES: Map<String, String> = mapOf(

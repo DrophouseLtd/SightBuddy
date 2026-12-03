@@ -29,12 +29,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.example.sightbuddy.BuildConfig
 import com.example.sightbuddy.core.ModelFileGate
 import com.example.sightbuddy.core.ModelFileGate.ForLoad
 import com.example.sightbuddy.core.ModelFileGate.Install
 import com.example.sightbuddy.core.ModelSetup
 import com.example.sightbuddy.core.OpenAiTransport
 import com.example.sightbuddy.core.VerifiedModels
+import com.example.sightbuddy.core.stt.GEMMA_SPEECH_OFFERED
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.CountDownLatch
@@ -220,6 +222,16 @@ class LocalGemma(context: Context) : LocalAnswerer {
     @Volatile
     private var loadFailed = false
 
+    /** Whether the phone struggles with the model (issue #33): the work is marked here. */
+    val health = GemmaHealthMonitor(context, BuildConfig.VERSION_CODE)
+
+    /** How the last load went, for the feedback email (release builds drop info logs). */
+    data class LoadReport(val loadMs: Long? = null, val warmUpMs: Long? = null, val failure: String? = null)
+
+    @Volatile
+    var loadReport = LoadReport()
+        private set
+
     /** Bumped by [release], so a load still running when released is thrown away. */
     @Volatile
     private var generation = 0
@@ -230,6 +242,9 @@ class LocalGemma(context: Context) : LocalAnswerer {
     /** Load in the background when the model is present. Single-flight. */
     fun loadIfPresent() {
         val file = modelFile ?: return
+        // While the "phone struggles" pop-up is due, the user is asked before Gemma
+        // loads again (issue #33): a question meanwhile is not answered on the device.
+        if (health.pending.value != null) return
         if (loadFailed || !loadStarted.compareAndSet(false, true)) return
         val gen = generation
         // Set before the launch, so a request starting its wait now sees it.
@@ -245,20 +260,33 @@ class LocalGemma(context: Context) : LocalAnswerer {
                 return@launch
             }
             val started = SystemClock.elapsedRealtime()
-            val loaded = open(checked, Backend.GPU()) ?: open(checked, Backend.CPU())
-            if (loaded == null) {
-                loadFailed = true
-                loadStarted.set(false)
-                return@launch
+            // The GPU or nothing (issue #33): the CPU fallback still asked the GPU for
+            // images, so it did not help where the GPU failed, and a 2.6 GB model on the
+            // CPU would be slow and hot if it ever ran.
+            health.begin()
+            try {
+                val loaded = open(checked, Backend.GPU())
+                if (loaded == null) {
+                    loadFailed = true
+                    loadStarted.set(false)
+                    val why = lastOpenFailure ?: "unknown"
+                    loadReport = LoadReport(failure = why)
+                    health.startFailed(why)
+                    return@launch
+                }
+                if (gen != generation) {
+                    loaded.close()
+                    return@launch
+                }
+                engine = loaded
+                val loadMs = SystemClock.elapsedRealtime() - started
+                loadReport = LoadReport(loadMs = loadMs)
+                Log.i(TAG, "Loaded ${file.name} in $loadMs ms")
+                loadReport = loadReport.copy(warmUpMs = warmUp(loaded))
+                _ready.value = true
+            } finally {
+                health.end()
             }
-            if (gen != generation) {
-                loaded.close()
-                return@launch
-            }
-            engine = loaded
-            Log.i(TAG, "Loaded ${file.name} in ${SystemClock.elapsedRealtime() - started} ms")
-            warmUp(loaded)
-            _ready.value = true
         }
     }
 
@@ -311,20 +339,28 @@ class LocalGemma(context: Context) : LocalAnswerer {
     /**
      * The first image and the first recording each paid a one-off set-up cost
      * (the first picture took 15 s, later ones 7 s). Pay it here, before anyone
-     * is waiting: one tiny image question and one second of silence.
+     * is waiting: one tiny image question, and one second of silence only while
+     * Gemma speech is offered. Returns how long it took, or null if it failed.
      */
-    private fun warmUp(eng: Engine) = inference.withModel {
+    private fun warmUp(eng: Engine): Long? = inference.withModel {
         val started = SystemClock.elapsedRealtime()
         try {
             eng.createConversation(ConversationConfig(maxOutputToken = 1)).use {
                 it.sendMessage(Contents.of(Content.ImageBytes(blankJpeg()), Content.Text("Hi")))
             }
-            eng.createConversation(ConversationConfig(maxOutputToken = 1)).use {
-                it.sendMessage(Contents.of(Content.AudioBytes(wav(ShortArray(16_000), 16_000)), Content.Text("Hi")))
+            // Only Gemma speech uses the audio side; while it is not offered this was
+            // work at every launch for nothing (issue #33).
+            if (GEMMA_SPEECH_OFFERED) {
+                eng.createConversation(ConversationConfig(maxOutputToken = 1)).use {
+                    it.sendMessage(Contents.of(Content.AudioBytes(wav(ShortArray(16_000), 16_000)), Content.Text("Hi")))
+                }
             }
-            Log.i(TAG, "Warmed up in ${SystemClock.elapsedRealtime() - started} ms")
+            val took = SystemClock.elapsedRealtime() - started
+            Log.i(TAG, "Warmed up in $took ms")
+            took
         } catch (e: Throwable) {
             Log.w(TAG, "Warm-up failed", e)
+            null
         }
     }
 
@@ -352,8 +388,12 @@ class LocalGemma(context: Context) : LocalAnswerer {
         ).also { it.initialize() }
     } catch (e: Throwable) {
         Log.e(TAG, "Could not load ${model.file.name} on $backend", e)
+        lastOpenFailure = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(OPEN_FAILURE_CHARS)}".trimEnd(' ', ':')
         null
     }
+
+    @Volatile
+    private var lastOpenFailure: String? = null
 
     /**
      * Speech to text. [pcm] is 16-bit mono. Returns null when the model is not
@@ -363,11 +403,21 @@ class LocalGemma(context: Context) : LocalAnswerer {
         // A question asked while the model is still loading waits for it.
         loadIfPresent()
         val wait = LoadWait(LOAD_WAIT_MS, SystemClock.elapsedRealtime())
-        while (!ready.value && !loadFailed && installed) {
+        while (!ready.value && !loadFailed && installed && health.pending.value == null) {
             if (wait.expired(SystemClock.elapsedRealtime(), verifying)) break
             kotlinx.coroutines.delay(100)
         }
         return withContext(Dispatchers.Default) {
+            health.begin()
+            try {
+                transcribeWithModel(pcm, sampleRate)
+            } finally {
+                health.end()
+            }
+        }
+    }
+
+    private fun transcribeWithModel(pcm: ShortArray, sampleRate: Int): String? =
             inference.withModel {
                 // Read under the lock: a release in between would leave a closed engine.
                 val eng = engine ?: return@withModel null
@@ -398,8 +448,6 @@ class LocalGemma(context: Context) : LocalAnswerer {
                     null
                 }
             }
-        }
-    }
 
     /** True when installed: a request made while it is still loading waits for it. */
     override fun isReady(): Boolean = installed
@@ -437,12 +485,14 @@ class LocalGemma(context: Context) : LocalAnswerer {
         loadIfPresent()
         val wait = LoadWait(LOAD_WAIT_MS, waitStarted)
         while (!ready.value) {
-            // Not installed: deleted meanwhile, or it failed its SHA-256 check.
-            if (loadFailed || !installed || cancelled()) return null
+            // Not installed: deleted meanwhile, or it failed its SHA-256 check. Or the
+            // load is held while the pop-up is due: say so now, not after a long wait.
+            if (loadFailed || !installed || cancelled() || health.pending.value != null) return null
             if (wait.expired(SystemClock.elapsedRealtime(), verifying)) return null
             Thread.sleep(100)
         }
         if (!inference.enter { cancelled() }) return null
+        health.begin()
         try {
             if (cancelled()) return null
             // Read under the lock: a release in between would leave a closed engine.
@@ -516,6 +566,7 @@ class LocalGemma(context: Context) : LocalAnswerer {
                 null
             }
         } finally {
+            health.end()
             inference.leave()
         }
     }
@@ -695,6 +746,9 @@ class LocalGemma(context: Context) : LocalAnswerer {
          * revision needs a new hash here.
          */
         internal const val E2B_SHA256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+
+        /** How much of the engine's error goes into the feedback email. */
+        private const val OPEN_FAILURE_CHARS = 120
 
         /** Longest a recording waits for the model to finish loading (first-ever load: ~70 s). */
         private const val LOAD_WAIT_MS = 90_000L

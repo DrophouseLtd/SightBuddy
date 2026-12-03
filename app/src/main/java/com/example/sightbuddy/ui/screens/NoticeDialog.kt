@@ -31,6 +31,10 @@ import com.example.sightbuddy.ui.theme.actionButtonText
 /**
  * A message and one button: something the user should know, said once. The
  * title is the window's title, so TalkBack says it when the pop-up opens.
+ *
+ * With [secondaryLabel], a second, quieter button below the first: the first
+ * runs [onPrimary], the second [onSecondary]. Closing the pop-up otherwise
+ * (Back) runs [onDismiss], which should be the choice that changes nothing.
  */
 @Composable
 fun NoticeDialog(
@@ -40,6 +44,9 @@ fun NoticeDialog(
     highContrast: Boolean,
     whiteMode: Boolean,
     onDismiss: () -> Unit,
+    onPrimary: () -> Unit = onDismiss,
+    secondaryLabel: String? = null,
+    onSecondary: () -> Unit = onDismiss,
 ) {
     val cardBg = when {
         highContrast && whiteMode -> Color.White
@@ -92,7 +99,7 @@ fun NoticeDialog(
                         .background(
                             actionButtonBackground(highContrast, whiteMode, Color(0xFF8EEFCA))
                         )
-                        .clickable(onClick = onDismiss)
+                        .clickable(onClick = onPrimary)
                         .padding(vertical = 16.dp)
                         .buttonSemantics(buttonLabel),
                     contentAlignment = Alignment.Center,
@@ -103,6 +110,31 @@ fun NoticeDialog(
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+                if (secondaryLabel != null) {
+                    val secondaryBg = when {
+                        highContrast && !whiteMode -> Color(0xFF424242)
+                        highContrast -> Color(0xFFE0E0E0)
+                        else -> currentBrand().wall
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(secondaryBg)
+                            .clickable(onClick = onSecondary)
+                            .padding(vertical = 16.dp)
+                            .buttonSemantics(secondaryLabel),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = secondaryLabel,
+                            color = textColor,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }

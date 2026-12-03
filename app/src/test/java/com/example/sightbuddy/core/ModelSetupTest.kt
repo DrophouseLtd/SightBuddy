@@ -30,6 +30,21 @@ class ModelSetupTest {
     }
 
     @Test
+    fun aWeakGpuIsNotRecommendedGemmaButStillGetsWhisper() {
+        // Issue #33: an 8 GB phone with a Mali-G52/G57-class GPU.
+        assertEquals(
+            Tier.WHISPER,
+            ModelSetup.tier(totalRamBytes = 7_500_000_000L, freeBytes = 10 * gb, english = true, weakGpu = true),
+        )
+    }
+
+    @Test
+    fun aWeakGpuChangesNothingWhereGemmaWasNotOfferedAnyway() {
+        assertEquals(Tier.WHISPER, ModelSetup.tier(totalRamBytes = 5_700_000_000L, freeBytes = 10 * gb, english = true, weakGpu = true))
+        assertEquals(Tier.NONE, ModelSetup.tier(totalRamBytes = 12 * gb, freeBytes = 100 * gb, english = false, weakGpu = true))
+    }
+
+    @Test
     fun otherLanguagesGetNothing() {
         assertEquals(Tier.NONE, ModelSetup.tier(totalRamBytes = 12 * gb, freeBytes = 100 * gb, english = false))
     }

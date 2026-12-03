@@ -1,8 +1,15 @@
 package com.example.sightbuddy.features.vision
 
-/** Polish names and voice aliases; detector identifiers remain unchanged. */
-internal object PolishObjectNames {
-    fun displayName(identifier: String): String = names[identifier] ?: identifier
+/** Polish names for the COCO objects, and the forms people say ([CocoLanguage]). */
+object CocoPolish : CocoLanguage {
+    override fun displayName(label: String): String = names[label] ?: label
+
+    // "mysz" alone can be the animal; the COCO object is the computer's.
+    override val needsWord = mapOf("mouse" to "komputerow")
+
+    override val asksWhenTwoNamed = true
+
+    override val sameAsEnglish = setOf("frisbee", "hot dog", "pizza", "zebra", "laptop")
 
     private val names = mapOf(
         "person" to "osoba", "bicycle" to "rower", "car" to "samochód",
@@ -32,7 +39,7 @@ internal object PolishObjectNames {
         "hair drier" to "suszarka do włosów", "toothbrush" to "szczoteczka do zębów",
     )
 
-    val aliases: Map<String, String> = buildMap {
+    override val aliases: Map<String, String> = buildMap {
         names.forEach { (id, name) -> put(name, id) }
         listOf(
             "osobę|osoby|człowiek|człowieka" to "person", "roweru" to "bicycle",

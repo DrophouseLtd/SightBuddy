@@ -1,5 +1,7 @@
 package com.example.sightbuddy.core.stt
 
+import com.example.sightbuddy.core.language.Languages
+import com.example.sightbuddy.core.language.MadeUpSpeech
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
@@ -82,7 +84,7 @@ class VoiceInputService(
         chosen = sttChoice(),
         whisperReady = engine != null,
         gemmaInstalled = localGemma?.installed == true,
-        english = Locale.getDefault().language == "en",
+        english = Languages.current().localModels,
     )
 
     private fun usingGemma(): Boolean = effectiveChoice() == SttChoice.GEMMA
@@ -213,7 +215,7 @@ class VoiceInputService(
     fun loadEngineIfReady() {
         // The bundled model is Whisper base.en — English only. In any other app
         // language stay on the system recogniser, which does support it.
-        if (Locale.getDefault().language != "en") return
+        if (!Languages.current().localModels) return
         if (!models.isReady() || !engineLoadStarted.compareAndSet(false, true)) return
         scope.launch {
             // Only files that have matched their SHA-256 are handed out: files from
@@ -407,7 +409,8 @@ class VoiceInputService(
                 pos += chunk.size
             }
             val text = withContext(Dispatchers.Default) { eng.transcribe(samples) }
-            if (text.isBlank()) {
+            // A subtitle credit made up for silence counts as nothing heard.
+            if (text.isBlank() || MadeUpSpeech.isMadeUp(text)) {
                 finishWithError()
             } else {
                 PrivateLog.i(TAG) { "Whisper transcription: $text" }
@@ -522,6 +525,11 @@ class VoiceInputService(
             _events.tryEmit(SttEvent.Empty)
         } else if (gemmaPath && GemmaTranscriptGate.isNotSpeech(text)) {
             // Gemma echoed its instruction or refused: no speech was heard.
+            _lastError.value = ERROR_NO_MATCH
+            _events.tryEmit(SttEvent.Empty)
+        } else if (MadeUpSpeech.isMadeUp(text)) {
+            // Whisper wrote a subtitle credit for silence ("Amara.org"): nothing was heard.
+            PrivateLog.i(TAG) { "$label: made-up line dropped: $text" }
             _lastError.value = ERROR_NO_MATCH
             _events.tryEmit(SttEvent.Empty)
         } else {

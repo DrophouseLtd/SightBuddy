@@ -17,21 +17,21 @@ class PolishDisplayNamesTest {
 
     @Test fun polishNamesDoNotChangeEnglishFinnishOrUnknownIdentifiers() {
         inLanguage("pl") {
-            assertEquals("kubek", CocoFinnish.displayName("cup"))
-            assertEquals("mysz komputerowa", CocoFinnish.displayName("mouse"))
-            assertEquals("unknown-detector-label", CocoFinnish.displayName("unknown-detector-label"))
-            assertEquals("cup", CocoFinnish.aliases()["kubek"])
-            assertEquals("person", CocoFinnish.aliases()["osobę"])
-            assertEquals("mouse", CocoFinnish.aliases()["mysz komputerowa"])
-            assertFalse(CocoFinnish.aliases().containsKey("mysz"))
+            assertEquals("kubek", CocoNames.displayName("cup"))
+            assertEquals("mysz komputerowa", CocoNames.displayName("mouse"))
+            assertEquals("unknown-detector-label", CocoNames.displayName("unknown-detector-label"))
+            assertEquals("cup", CocoNames.spokenForms()["kubek"])
+            assertEquals("person", CocoNames.spokenForms()["osobę"])
+            assertEquals("mouse", CocoNames.spokenForms()["mysz komputerowa"])
+            assertFalse(CocoNames.spokenForms().containsKey("mysz"))
         }
         inLanguage("en") {
-            assertEquals("cup", CocoFinnish.displayName("cup"))
-            assertTrue(CocoFinnish.aliases().isEmpty())
+            assertEquals("cup", CocoNames.displayName("cup"))
+            assertTrue(CocoNames.spokenForms().isEmpty())
         }
         inLanguage("fi") {
-            assertEquals("kuppi", CocoFinnish.displayName("cup"))
-            assertEquals("cup", CocoFinnish.aliases()["kuppi"])
+            assertEquals("kuppi", CocoNames.displayName("cup"))
+            assertEquals("cup", CocoNames.spokenForms()["kuppi"])
         }
     }
 
@@ -41,15 +41,15 @@ class PolishDisplayNamesTest {
         @Suppress("UNCHECKED_CAST")
         val originalNames = field.get(CocoFinnish) as Map<String, String>
         assertEquals(80, originalNames.size)
-        val polishField = PolishObjectNames::class.java.getDeclaredField("names")
+        val polishField = CocoPolish::class.java.getDeclaredField("names")
         polishField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
-        val polishNames = polishField.get(PolishObjectNames) as Map<String, String>
+        val polishNames = polishField.get(CocoPolish) as Map<String, String>
         assertEquals(originalNames.keys, polishNames.keys)
         val unchangedPolishWords = setOf("frisbee", "hot dog", "pizza", "zebra", "laptop")
         inLanguage("pl") {
             for (id in originalNames.keys) {
-                val display = CocoFinnish.displayName(id)
+                val display = CocoNames.displayName(id)
                 assertTrue(id, display.isNotBlank())
                 if (id !in unchangedPolishWords) assertNotEquals(id, id, display)
             }

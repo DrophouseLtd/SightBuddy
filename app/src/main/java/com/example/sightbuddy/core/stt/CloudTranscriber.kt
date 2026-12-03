@@ -34,7 +34,8 @@ class CloudTranscriber(private val transport: OpenAiTransport) {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    fun isConfigured(): Boolean = transport.isConfigured()
+    /** OpenAI keys only: OpenRouter has no speech recognition, and its key must not go to OpenAI. */
+    fun isConfigured(): Boolean = transport.canTranscribe()
 
     /**
      * Blocking. [pcm] is signed 16-bit mono at [sampleRate]; [language] is an
@@ -44,8 +45,9 @@ class CloudTranscriber(private val transport: OpenAiTransport) {
      * announcing an error the user cannot act on.
      */
     fun transcribe(pcm: ShortArray, sampleRate: Int, language: String): String? {
-        if (!transport.isConfigured()) {
-            Log.w(TAG, "No API key; cannot transcribe")
+        val url = transport.service().transcriptionUrl
+        if (!transport.canTranscribe() || url == null) {
+            Log.w(TAG, "No OpenAI key; cannot transcribe")
             return null
         }
         if (pcm.isEmpty()) return null
@@ -63,7 +65,7 @@ class CloudTranscriber(private val transport: OpenAiTransport) {
                 .addFormDataPart("response_format", "json")
                 .build()
             val request = Request.Builder()
-                .url(URL)
+                .url(url)
                 .addHeader("Authorization", "Bearer ${transport.apiKey()}")
                 .post(body)
                 .build()
@@ -114,7 +116,6 @@ class CloudTranscriber(private val transport: OpenAiTransport) {
 
     companion object {
         private const val TAG = "CloudTranscriber"
-        private const val URL = "https://api.openai.com/v1/audio/transcriptions"
 
         /** The cheapest transcription model, and ample for single spoken questions. */
         private const val MODEL = "whisper-1"

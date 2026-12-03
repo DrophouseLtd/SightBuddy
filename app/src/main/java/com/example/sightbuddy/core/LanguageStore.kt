@@ -2,6 +2,7 @@ package com.example.sightbuddy.core
 
 import android.content.Context
 import android.content.res.Configuration
+import com.example.sightbuddy.core.language.Languages
 import java.util.Locale
 
 /**
@@ -13,8 +14,11 @@ import java.util.Locale
  * SharedPreferences lookup with no coroutine machinery behind it.
  *
  * Applying the locale through [wrap] means every localised resource follows
- * automatically — `values-fi` for text, including the spoken direction cues —
- * without any per-call-site language branching.
+ * automatically — `values-fi`, `values-pl` and so on for text, including the
+ * spoken direction cues — without any per-call-site language branching.
+ *
+ * The app's languages are [Languages.ALL] (one pack each); onboarding and
+ * the Settings picker show them as [SUPPORTED].
  */
 class LanguageStore(context: Context) {
 
@@ -25,9 +29,8 @@ class LanguageStore(context: Context) {
 
     fun language(): String = prefs.getString(KEY_LANGUAGE, LANG_EN) ?: LANG_EN
 
-    fun isFinnish(): Boolean = language() == LANG_FI
-
-    fun isEnglish(): Boolean = isEnglishLanguageTag(language())
+    /** Whether the on-phone models (Whisper base.en, Gemma) serve the app's language: English only. */
+    fun servedByLocalModels(): Boolean = Languages.forTag(language()).localModels
 
     fun setLanguage(tag: String) {
         prefs.edit().putString(KEY_LANGUAGE, tag).apply()
@@ -38,22 +41,15 @@ class LanguageStore(context: Context) {
         private const val KEY_LANGUAGE = "app_language"
 
         const val LANG_EN = "en"
-        const val LANG_FI = "fi"
-        const val LANG_PL = "pl"
 
-        fun isEnglishLanguageTag(tag: String): Boolean = tag == LANG_EN
+        /** The app's languages, in the order the pickers show them ([Languages.ALL]). */
+        val SUPPORTED: List<String> get() = Languages.ALL.map { it.tag }
 
-        fun nextLanguage(tag: String): String = when (tag) {
-            LANG_EN -> LANG_FI
-            LANG_FI -> LANG_PL
-            else -> LANG_EN
-        }
+        /** The language's name in itself ("Suomi"), as the pickers show it. */
+        fun ownNameRes(tag: String): Int = Languages.forTag(tag).ownName
 
-        fun languageNameRes(tag: String): Int = when (tag) {
-            LANG_FI -> com.example.sightbuddy.R.string.language_name_finnish
-            LANG_PL -> com.example.sightbuddy.R.string.language_name_polish
-            else -> com.example.sightbuddy.R.string.language_name_english
-        }
+        /** The language's name in the app's language ("Finnish"). */
+        fun languageNameRes(tag: String): Int = Languages.forTag(tag).name
 
         fun localeOf(tag: String): Locale = Locale.forLanguageTag(tag)
 

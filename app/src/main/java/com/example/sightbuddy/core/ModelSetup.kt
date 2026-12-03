@@ -33,9 +33,13 @@ object ModelSetup {
      */
     const val MIN_GEMMA_RAM_BYTES = 7_000_000_000L
 
-    fun tier(totalRamBytes: Long, freeBytes: Long, english: Boolean): Tier = when {
+    /**
+     * [weakGpu]: a GPU Gemma is not recommended on ([com.example.sightbuddy.core.llm.GpuClass],
+     * issue #33). Such a phone gets Whisper; Gemma stays a manual download.
+     */
+    fun tier(totalRamBytes: Long, freeBytes: Long, english: Boolean, weakGpu: Boolean = false): Tier = when {
         !english -> Tier.NONE
-        totalRamBytes >= MIN_GEMMA_RAM_BYTES &&
+        !weakGpu && totalRamBytes >= MIN_GEMMA_RAM_BYTES &&
             freeBytes >= GEMMA_BYTES + WHISPER_BYTES + RESERVE_BYTES -> Tier.FULL
         freeBytes >= WHISPER_BYTES + RESERVE_BYTES -> Tier.WHISPER
         else -> Tier.NONE

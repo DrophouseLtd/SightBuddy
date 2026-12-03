@@ -29,7 +29,7 @@ Release builds are **arm64-only** (`minSdk 30` ⇒ every supported device is arm
 | **Scan colour** | Median of a centre patch sampled straight from the YUV planes, mapped to colour names (incl. brown/beige); on-screen focus frame |
 | **Scan light** | Y-plane luma average |
 | **Speech-to-text** | Chosen in Settings: Whisper `base.en` int8 via sherpa-onnx (default), Gemma 4 E2B, or the Android recogniser; OpenAI transcription when enabled. English only on-device |
-| **Model setup** | `core/ModelSetup.kt` picks a tier from memory and free space (Gemma + Whisper / Whisper / nothing; Finnish: nothing) and offers it with sizes and free space. Downloads run under `ModelDownloadService` |
+| **Model setup** | `core/ModelSetup.kt` picks a tier from memory, free space and the GPU (Gemma + Whisper / Whisper / nothing; any language but English: nothing; a Mali-G3x/G5x GPU: no Gemma) and offers it with sizes and free space. Downloads run under `ModelDownloadService` |
 
 Each carousel feature can be hidden in Settings, with a guard that keeps at least one enabled.
 
@@ -37,10 +37,15 @@ Each carousel feature can be hidden in Settings, with a guard that keeps at leas
 
 ### Bring-your-own-key
 
-- [`ApiKeyStore`](app/src/main/java/com/example/sightbuddy/core/ApiKeyStore.kt) — the user's OpenAI key, encrypted with AES-GCM using a non-exportable Android Keystore key.
-- [`OpenAiTransport`](app/src/main/java/com/example/sightbuddy/core/OpenAiTransport.kt) — POSTs directly to `api.openai.com/v1/chat/completions`. Distinct spoken errors for 401 (bad key) and 429 (rate limit). The key is never logged.
-- **Use API** switch: with a key saved and the switch on, OpenAI answers when online; with it off, nothing goes to OpenAI and Gemma (if downloaded) answers instead. See "On-device AI".
+- [`ApiKeyStore`](app/src/main/java/com/example/sightbuddy/core/ApiKeyStore.kt) — the user's OpenAI or OpenRouter key, encrypted with AES-GCM using a non-exportable Android Keystore key.
+- [`ApiService`](app/src/main/java/com/example/sightbuddy/core/ApiService.kt) — the key says where it goes, with no setting: a key starting `sk-or-` goes to OpenRouter (`openrouter.ai/api/v1/chat/completions`, the same three OpenAI models by OpenRouter's names, `openai/gpt-4o`), any other to OpenAI. A key never goes to the other service. OpenRouter has no speech recognition, so with its key OpenAI speech recognition is not offered.
+- [`OpenAiTransport`](app/src/main/java/com/example/sightbuddy/core/OpenAiTransport.kt) — POSTs directly to the key's service. Distinct spoken errors for 401 (bad key), 402 (OpenRouter credits gone), 403 (refused: moderation, a guardrail or the key's limit) and 429 (rate limit). No headers beyond the key and the content type. The key is never logged.
+- **Use API** switch: with a key saved and the switch on, the key's service answers when online; with it off, nothing goes to OpenAI or OpenRouter and Gemma (if downloaded) answers instead. See "On-device AI".
 - Model is read **per request** from `SettingsManager`, so the Settings picker (Fast / Balanced / Most capable) applies with no restart.
+
+### Languages
+
+English, Finnish and Polish. Each is one pack in `core/language/` (`Languages.ALL`): its name, Find objects' names and the forms people say (`features/vision/CocoXxx.kt`), the "read original" keyword, Whisper's known made-up lines and its legal page links; screen text is in `res/values-xx/strings.xml`. The app asks the current pack instead of comparing language codes, and `EveryLanguageIsCompleteTest` checks every pack: all strings with the same placeholders, every object named and found by its name, the language in the build's `localeFilters`. The AI is told in English to reply in the app's language by default, and to leave text it reads out in its own language. Play installs every app language (no language splits), so the in-app picker works whatever the phone's languages.
 
 ### On-device AI
 
@@ -56,6 +61,11 @@ Each carousel feature can be hidden in Settings, with a guard that keeps at leas
   complete (`AnswerSpeaker`), through the app's voice or the screen reader.
   The whole answer is kept for the chat, Save chat and Share. OpenAI's
   answers come whole.
+- **If the phone struggles with Gemma** (the app died, the screen froze or the
+  screen reader dropped out while it worked, or it would not start on the GPU),
+  one pop-up per app version
+  recommends turning it off (`core/llm/GemmaHealth.kt`). Nothing is turned off
+  without the user.
 - **Use API** (Settings > Advanced > OpenAI): while off, nothing can be sent to
   OpenAI whatever key is stored; see `ApiGateTest`.
 - AI features appear when either path is available: the key alone is no longer
@@ -80,7 +90,7 @@ app/src/prod/        # google-services.json (not committed; builds fine without)
 
 ### Audio discipline
 
-Async responses are guarded by `featureStillActive(mode)` so a late API reply can't speak after the user leaves; opening Settings, switching feature, or backgrounding cuts audio and cancels in-flight requests. App speech is suppressed while Settings/Help/onboarding are open — Settings' own confirmations opt in via `speak(force = true)`. `TTSService` is the one place the app speaks: with the Speak with screen reader setting on, a screen reader running and the app in front, each line goes to the screen reader instead of the app's voice, through two invisible live-region nodes (`SpeechRoute`, `ScreenReaderSpeech`, `ScreenReaderLines`), each line whole; nothing goes to either during a recording. Text longer than Android's text-to-speech takes (4,000 characters) is not read by the app's voice, which says it is too long; the text stays on screen. When the app's language differs from the phone's, every window tags the text it hands to the screen reader with the app's language (`ui/ScreenReaderLocale.kt`, which wraps the Compose view's accessibility node provider), so TalkBack reads Finnish with a Finnish voice; stretches already tagged with another language keep theirs.
+Async responses are guarded by `featureStillActive(mode)` so a late API reply can't speak after the user leaves; opening Settings, switching feature, or backgrounding cuts audio and cancels in-flight requests. App speech is suppressed while Settings/Help/onboarding are open — Settings' own confirmations opt in via `speak(force = true)`. `TTSService` is the one place the app speaks: with the Speak with screen reader setting on, a screen reader running and the app in front, each line goes to the screen reader instead of the app's voice, through two invisible live-region nodes (`SpeechRoute`, `ScreenReaderSpeech`, `ScreenReaderLines`), each line whole; nothing goes to either during a recording. Text longer than Android's text-to-speech takes (4,000 characters) is not read by the app's voice, which says it is too long; the text stays on screen. When the app's language differs from the phone's, every window tags the text it hands to the screen reader with the app's language (`ui/ScreenReaderLocale.kt`, which wraps the Compose view's accessibility node provider), so TalkBack reads Finnish or Polish with that language's voice; stretches already tagged with another language keep theirs.
 
 ### Camera pipeline
 

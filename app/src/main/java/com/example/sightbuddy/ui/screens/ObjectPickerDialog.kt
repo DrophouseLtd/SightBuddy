@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import com.example.sightbuddy.R
 import com.example.sightbuddy.ui.DialogWindowTitle
 import com.example.sightbuddy.ui.buttonSemantics
-import com.example.sightbuddy.features.vision.CocoFinnish
+import com.example.sightbuddy.features.vision.CocoNames
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,7 +43,7 @@ fun ObjectPickerDialog(
     val filteredObjects = remember(searchQuery, visibleObjects) {
         if (searchQuery.isBlank()) visibleObjects
         else visibleObjects.filter {
-            val shown = CocoFinnish.displayName(it)
+            val shown = CocoNames.displayName(it)
             it.contains(searchQuery.trim(), ignoreCase = true) ||
                 shown.contains(searchQuery.trim(), ignoreCase = true)
         }
@@ -101,11 +101,11 @@ fun ObjectPickerDialog(
                             .background(BrandDark.surface, shape = RoundedCornerShape(12.dp))
                             .clickable { onObjectSelected(obj) }
                             .padding(horizontal = 20.dp, vertical = 18.dp)
-                            .buttonSemantics(CocoFinnish.displayName(obj)),
+                            .buttonSemantics(CocoNames.displayName(obj)),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
-                            text = CocoFinnish.displayName(obj).replaceFirstChar { it.uppercase() },
+                            text = CocoNames.displayName(obj).replaceFirstChar { it.uppercase() },
                             color = Color.White,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Medium

@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.sightbuddy.R
 import com.example.sightbuddy.ui.buttonSemantics
-import com.example.sightbuddy.features.vision.CocoFinnish
+import com.example.sightbuddy.features.vision.CocoNames
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -65,7 +65,7 @@ fun CocoObjectsSettingsScreen(
         if (searchQuery.isBlank()) COCO_OBJECTS
         else COCO_OBJECTS.filter {
             it.contains(searchQuery.trim(), ignoreCase = true) ||
-                CocoFinnish.displayName(it).contains(searchQuery.trim(), ignoreCase = true)
+                CocoNames.displayName(it).contains(searchQuery.trim(), ignoreCase = true)
         }
     }
 
@@ -126,7 +126,7 @@ fun CocoObjectsSettingsScreen(
                 items(filteredObjects, key = { it }) { obj ->
                     val visible = obj !in hiddenObjects
                     CocoObjectVisibilityRow(
-                        label = CocoFinnish.displayName(obj).replaceFirstChar { it.uppercase() },
+                        label = CocoNames.displayName(obj).replaceFirstChar { it.uppercase() },
                         visible = visible,
                         onVisibleChange = { settingsManager.setCocoObjectVisible(obj, it) },
                         labelColor = labelColor,
