@@ -285,17 +285,15 @@ private fun SettingsHost(
                 // Named in the app's language ("switch to Finnish"), not in
                 // their own ("Suomi"), which only the language picker uses.
                 currentLanguageName = stringResource(
-                    if (languageStore.isFinnish()) R.string.language_name_finnish
-                    else R.string.language_name_english
+                    LanguageStore.languageNameRes(languageStore.language())
                 ),
                 otherLanguageName = stringResource(
-                    if (languageStore.isFinnish()) R.string.language_name_english
-                    else R.string.language_name_finnish
+                    LanguageStore.languageNameRes(LanguageStore.nextLanguage(languageStore.language()))
                 ),
                 onSwitchLanguage = { showLanguageDialog = true },
                 onFeatureHideBlocked = {
                     confirmation(
-                        "At least one feature must stay on.",
+                        context.getString(R.string.feature_last_enabled),
                         flush = true,
                     )
                 },
@@ -632,12 +630,9 @@ private fun AppDialogs(c: AppController, highContrast: Boolean, whiteMode: Boole
         }
 
         if (showLanguageDialog) {
-            val target = if (languageStore.isFinnish()) LanguageStore.LANG_EN else LanguageStore.LANG_FI
+            val target = LanguageStore.nextLanguage(languageStore.language())
             LanguageSwitchDialog(
-                targetLanguageName = stringResource(
-                    if (languageStore.isFinnish()) R.string.language_english
-                    else R.string.language_finnish
-                ),
+                targetLanguageName = stringResource(LanguageStore.languageNameRes(target)),
                 highContrast = highContrast,
                 whiteMode = whiteMode,
                 onConfirm = {
