@@ -145,6 +145,7 @@ class OpenAiTransport(
          */
         fun replyLanguageInstruction(): String =
             when (Locale.getDefault().language) {
+                "zh" -> " 请始终用简体中文回答。"
                 "fi" -> " Vastaa aina suomeksi, vaikka kysymys olisi muulla kielellä. Always reply in Finnish."
                 else -> " Always reply in English, even if the question is in another language."
             }
@@ -158,6 +159,7 @@ class OpenAiTransport(
          */
         fun readingLanguageInstruction(): String =
             when (Locale.getDefault().language) {
+                "zh" -> " 请用简体中文回答，朗读原文时保留原文语言。"
                 "fi" -> " Kirjoita omat sanasi aina suomeksi, vaikka kysymys olisi muulla kielellä. " +
                     "Ääneen luettava teksti pysyy alkuperäisellä kielellään, ellei käyttäjä pyydä käännöstä. " +
                     "Always reply in Finnish in your own words; text you read out stays in its original " +

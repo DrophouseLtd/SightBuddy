@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,9 +92,12 @@ fun TermsAcceptanceOverlay(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // A pair of radio buttons: TalkBack says which is selected, and
+            // A group of radio buttons: TalkBack says which is selected, and
             // "Selected" as soon as one is tapped.
-            Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 LanguageChoiceButton(
                     label = stringResource(R.string.language_english),
                     contentDescription = stringResource(R.string.language_english_cd),
@@ -98,9 +105,8 @@ fun TermsAcceptanceOverlay(
                     fallbackBg = secondaryBg,
                     fallbackText = textColor,
                     onClick = { onSelectLanguage("en") },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
-                Spacer(modifier = Modifier.width(12.dp))
                 LanguageChoiceButton(
                     label = stringResource(R.string.language_finnish),
                     contentDescription = stringResource(R.string.language_finnish_cd),
@@ -108,7 +114,17 @@ fun TermsAcceptanceOverlay(
                     fallbackBg = secondaryBg,
                     fallbackText = textColor,
                     onClick = { onSelectLanguage("fi") },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                LanguageChoiceButton(
+                    label = stringResource(R.string.language_chinese),
+                    fontSize = 18.sp,
+                    contentDescription = stringResource(R.string.language_chinese_cd),
+                    selected = languageChosen && currentLanguage == "zh-CN",
+                    fallbackBg = secondaryBg,
+                    fallbackText = textColor,
+                    onClick = { onSelectLanguage("zh-CN") },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
 
@@ -168,6 +184,7 @@ private fun LanguageChoiceButton(
     fallbackText: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fontSize: androidx.compose.ui.unit.TextUnit = 20.sp,
 ) {
     Box(
         modifier = modifier
@@ -180,6 +197,7 @@ private fun LanguageChoiceButton(
                 }
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
             .padding(vertical = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -190,7 +208,7 @@ private fun LanguageChoiceButton(
             } else {
                 fallbackText
             },
-            fontSize = 20.sp,
+            fontSize = fontSize,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )

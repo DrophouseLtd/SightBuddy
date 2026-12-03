@@ -37,10 +37,10 @@ import com.example.sightbuddy.ui.theme.actionButtonText
  */
 @Composable
 fun LanguageSwitchDialog(
-    targetLanguageName: String,
+    languages: List<String>,
     highContrast: Boolean,
     whiteMode: Boolean,
-    onConfirm: () -> Unit,
+    onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val cardBg = when {
@@ -58,7 +58,7 @@ fun LanguageSwitchDialog(
         highContrast -> Color(0xFFE0E0E0)
         else -> currentBrand().wall
     }
-    val message = stringResource(R.string.language_switch_body, targetLanguageName)
+
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -85,24 +85,21 @@ fun LanguageSwitchDialog(
                     color = if (highContrast) textColor else currentBrand().label,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = textColor,
-                    lineHeight = 26.sp,
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                LanguageDialogButton(
-                    label = stringResource(R.string.language_switch_confirm),
-                    background = actionButtonBackground(highContrast, whiteMode, Color(0xFF8EEFCA)),
-                    textColor = actionButtonText(highContrast, whiteMode, Color.Black),
-                    contentDescription = stringResource(
-                        R.string.language_switch_confirm_cd,
-                        targetLanguageName,
-                    ),
-                    onClick = onConfirm,
-                )
+                languages.forEach { tag ->
+                    val name = stringResource(when (tag) {
+                        "zh-CN" -> R.string.language_chinese
+                        "fi" -> R.string.language_finnish
+                        else -> R.string.language_english
+                    })
+                    Spacer(modifier = Modifier.height(12.dp))
+                    LanguageDialogButton(
+                        label = name,
+                        background = actionButtonBackground(highContrast, whiteMode, Color(0xFF8EEFCA)),
+                        textColor = actionButtonText(highContrast, whiteMode, Color.Black),
+                        contentDescription = stringResource(R.string.language_switch_confirm_cd, name),
+                        onClick = { onConfirm(tag) },
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 LanguageDialogButton(
                     label = stringResource(R.string.language_switch_cancel),

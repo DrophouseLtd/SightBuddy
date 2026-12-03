@@ -427,4 +427,5 @@
     <string name="cloud_stt_local_enable_cd">Käytä maksullista OpenAI-puheentunnistusta ilmaisen laitteella toimivan mallin sijaan</string>
     <string name="cloud_stt_local_decline">Pidä ilmainen malli</string>
     <string name="cloud_stt_local_decline_cd">Jatka ilmaisella laitteella toimivalla puheentunnistuksella</string>
+    <string name="language_chinese_cd">简体中文. Käytä sovellusta yksinkertaistetulla kiinalla</string>
 </resources>

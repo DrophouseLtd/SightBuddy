@@ -233,7 +233,7 @@ class ObjectCommandResolver(
         // Fold the Finnish vowels before the a-z filter below strips them: without
         // this, "henkilö" would normalize to "henkil" and never match its alias.
         val folded = lower.replace('ä', 'a').replace('ö', 'o').replace('å', 'a')
-        val cleaned = folded.replace(Regex("[^a-z0-9\\s]"), " ")
+        val cleaned = folded.replace(Regex("[^a-z0-9\\p{IsHan}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
         return when {
@@ -400,7 +400,11 @@ class ObjectCommandResolver(
      * Finnish user pays no English ones.
      */
     private fun systemPrompt(): String =
-        if (CocoFinnish.isActive()) SYSTEM_PROMPT_FI else SYSTEM_PROMPT
+        when (Locale.getDefault().language) {
+            "fi" -> SYSTEM_PROMPT_FI
+            "zh" -> SYSTEM_PROMPT + " 用户使用中文。将物品名称匹配到 allowed_items 中的英文名称，message 使用简体中文。"
+            else -> SYSTEM_PROMPT
+        }
 
     private fun parseApiDecision(content: String): ApiDecision? {
         return try {

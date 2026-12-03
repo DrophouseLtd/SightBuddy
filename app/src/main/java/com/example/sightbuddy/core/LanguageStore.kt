@@ -25,7 +25,11 @@ class LanguageStore(context: Context) {
 
     fun language(): String = prefs.getString(KEY_LANGUAGE, LANG_EN) ?: LANG_EN
 
-    fun isFinnish(): Boolean = language() == LANG_FI
+    fun languageName(tag: String = language()) = when (tag) {
+        LANG_FI -> com.example.sightbuddy.R.string.language_name_finnish
+        LANG_ZH -> com.example.sightbuddy.R.string.language_chinese
+        else -> com.example.sightbuddy.R.string.language_name_english
+    }
 
     fun setLanguage(tag: String) {
         prefs.edit().putString(KEY_LANGUAGE, tag).apply()
@@ -36,7 +40,10 @@ class LanguageStore(context: Context) {
         private const val KEY_LANGUAGE = "app_language"
 
         const val LANG_EN = "en"
+        const val LANG_ZH = "zh-CN"
         const val LANG_FI = "fi"
+
+        val supportedLanguages = listOf(LANG_EN, LANG_FI, LANG_ZH)
 
         fun localeOf(tag: String): Locale = Locale.forLanguageTag(tag)
 

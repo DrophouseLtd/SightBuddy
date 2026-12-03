@@ -285,12 +285,7 @@ private fun SettingsHost(
                 // Named in the app's language ("switch to Finnish"), not in
                 // their own ("Suomi"), which only the language picker uses.
                 currentLanguageName = stringResource(
-                    if (languageStore.isFinnish()) R.string.language_name_finnish
-                    else R.string.language_name_english
-                ),
-                otherLanguageName = stringResource(
-                    if (languageStore.isFinnish()) R.string.language_name_english
-                    else R.string.language_name_finnish
+                    languageStore.languageName()
                 ),
                 onSwitchLanguage = { showLanguageDialog = true },
                 onFeatureHideBlocked = {
@@ -632,15 +627,11 @@ private fun AppDialogs(c: AppController, highContrast: Boolean, whiteMode: Boole
         }
 
         if (showLanguageDialog) {
-            val target = if (languageStore.isFinnish()) LanguageStore.LANG_EN else LanguageStore.LANG_FI
             LanguageSwitchDialog(
-                targetLanguageName = stringResource(
-                    if (languageStore.isFinnish()) R.string.language_english
-                    else R.string.language_finnish
-                ),
+                languages = LanguageStore.supportedLanguages.filter { it != languageStore.language() },
                 highContrast = highContrast,
                 whiteMode = whiteMode,
-                onConfirm = {
+                onConfirm = { target ->
                     showLanguageDialog = false
                     languageStore.setLanguage(target)
                     // Recreate so attachBaseContext re-resolves every resource in the

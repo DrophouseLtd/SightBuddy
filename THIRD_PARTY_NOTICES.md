@@ -24,7 +24,7 @@ licence texts, under **Settings → Privacy → Open-source licences**.
   It is built on MobileNetV3 from [PyTorch Image Models (timm)](https://github.com/huggingface/pytorch-image-models),
   by Ross Wightman — Apache-2.0
 - Firebase Crashlytics, by Google, in the Play build only — Apache-2.0
-- ML Kit Text Recognition and ML Kit Language Identification, by Google —
+- ML Kit Text Recognition (Latin and Chinese scripts) and ML Kit Language Identification, by Google —
   under the ML Kit Terms of Service
 
 ## Downloaded when the user chooses to

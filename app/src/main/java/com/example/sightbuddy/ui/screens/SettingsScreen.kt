@@ -97,7 +97,6 @@ fun SettingsScreen(
     cloudSttOffered: Boolean = false,
     onRequestCloudStt: () -> Unit = {},
     currentLanguageName: String = "",
-    otherLanguageName: String = "",
     onSwitchLanguage: () -> Unit = {},
     onFeatureHideBlocked: () -> Unit = {},
     onCrashReportingChange: (Boolean) -> Unit = {},
@@ -262,7 +261,7 @@ fun SettingsScreen(
                     whiteMode = whiteMode,
                     onClick = onSwitchLanguage,
                     contentDescription = stringResource(R.string.settings_language_cd, currentLanguageName),
-                    action = stringResource(R.string.settings_language_action, otherLanguageName),
+                    action = stringResource(R.string.language_title),
                 )
             })
 

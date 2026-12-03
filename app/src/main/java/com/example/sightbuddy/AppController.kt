@@ -490,7 +490,7 @@ class AppController(
         phone = Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + Build.MODEL,
         screenReaderOn = isScreenReaderOn(context),
         appLanguage = context.getString(
-            if (languageStore.isFinnish()) R.string.language_name_finnish else R.string.language_name_english
+            languageStore.languageName()
         ),
         featuresShown = pages.map { ModeNames.display(context, it) },
         cameraPreview = settingsManager.cameraPreview.value,
@@ -592,7 +592,7 @@ class AppController(
     val useLocalChat get() = settingsManager.useLocalChat.value
     // Gemma answers in any language (Finnish prompts as for OpenAI); it is only
     // recommended, and used for speech, in English.
-    val english get() = !languageStore.isFinnish()
+    val english get() = languageStore.language() == "en"
     val localAiReady get() = gemmaInstalled && useLocalChat
     // Gemma holds about 2 GB: load it only while something will use it.
     // The phone's specs decide the recommended setup. Re-read when models come
@@ -630,7 +630,7 @@ class AppController(
         chosen = SttChoice.fromKey(sttChoiceKey),
         whisperReady = sttModelsReady,
         gemmaInstalled = gemmaInstalled,
-        english = !languageStore.isFinnish(),
+        english = languageStore.language() == "en",
     )
     suspend fun syncGemmaLoaded() {
         val forSpeech = effectiveStt == SttChoice.GEMMA
@@ -653,7 +653,7 @@ class AppController(
     val cloudSttEnabled get() = settingsManager.cloudStt.value
     val speech get() = run {
         SpeechAvailability(
-            modelServesLanguage = !languageStore.isFinnish(),
+            modelServesLanguage = languageStore.language() == "en",
             modelDownloaded = sttModelsReady || gemmaInstalled,
             cloudEnabled = cloudSttEnabled && apiAllowed,
             localEnabled = effectiveStt != SttChoice.ANDROID,

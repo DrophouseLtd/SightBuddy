@@ -291,6 +291,7 @@ dependencies {
 
     // Google ML Kit Text Recognition
     implementation(libs.google.mlkit.text.recognition)
+    implementation(libs.google.mlkit.chinese.ocr)
 
     // Google ML Kit Language Identification, bundled (on the phone, offline):
     // the language of text read out, so it is spoken with its own voice (#26).
