@@ -5,6 +5,8 @@ import android.util.Log
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import java.util.Locale
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -15,7 +17,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  */
 class LocalTextExtractor {
 
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val recognizer = if (Locale.getDefault().language == "zh") {
+        TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    } else {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
 
     /**
      * Extract text from a Bitmap, one paragraph per recognised block (see

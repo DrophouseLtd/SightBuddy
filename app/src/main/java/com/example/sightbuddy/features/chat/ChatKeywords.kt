@@ -18,6 +18,7 @@ object ChatKeywords {
     enum class Keyword { READ_ORIGINAL }
 
     private val KEYWORDS = mapOf(
+        "朗读原文" to Keyword.READ_ORIGINAL,
         "read original" to Keyword.READ_ORIGINAL,
         "read the original" to Keyword.READ_ORIGINAL,
         "lue alkuperäinen" to Keyword.READ_ORIGINAL,
