@@ -220,17 +220,17 @@ class MainActivity : ComponentActivity() {
         // Honour the saved crash-diagnostics choice before anything can crash.
         createCrashReporter().setEnabled(settingsManager.crashReportingEnabled.value)
 
-        // Bring-your-own-key: all AI calls go directly to OpenAI with the
-        // user's key. No proxy, no server of ours.
+        // Bind the destination and its encrypted credentials together.
         apiKeyStore = ApiKeyStore(this)
         val llmTransport = OpenAiTransport(
-            apiKeyProvider = { apiKeyStore.getKey() },
+            provider = apiKeyStore.provider,
+            apiKeyProvider = apiKeyStore::getKey,
             // Spoken to the user, so they follow the app language.
             errors = OpenAiTransport.Errors(
-                noKey = getString(R.string.error_no_api_key),
-                network = getString(R.string.error_no_network),
-                keyRejected = getString(R.string.error_key_rejected),
-                rateLimited = getString(R.string.error_rate_limited),
+                noKey = getString(R.string.error_no_api_key, apiKeyStore.provider.displayName),
+                network = getString(R.string.error_no_network, apiKeyStore.provider.displayName),
+                keyRejected = getString(R.string.error_key_rejected, apiKeyStore.provider.displayName),
+                rateLimited = getString(R.string.error_rate_limited, apiKeyStore.provider.displayName),
                 service = { code -> getString(R.string.error_service, code) },
                 apiOff = getString(R.string.error_api_off),
                 localFailed = getString(R.string.error_local_failed),
@@ -484,6 +484,7 @@ fun SightBuddyApp(
     val scope = rememberCoroutineScope()
     // Survive the recreate a language choice causes, so the start-up request is
     // made once, and Accept asks again only once.
+    val settingsOpen = rememberSaveable { mutableStateOf(false) }
     val startupPermissionsAsked = rememberSaveable { mutableStateOf(false) }
     val termsPermissionRetried = rememberSaveable { mutableStateOf(false) }
     val c = remember {
@@ -514,6 +515,7 @@ fun SightBuddyApp(
             imageChatViewModel = imageChatViewModel,
             localTextExtractor = localTextExtractor,
             scope = scope,
+            settingsOpenState = settingsOpen,
             startupPermissionsAskedState = startupPermissionsAsked,
             termsPermissionRetriedState = termsPermissionRetried,
             initiallyInForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),

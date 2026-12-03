@@ -40,6 +40,17 @@ class ApiGateTest {
         assertEquals("", t.apiKey())
     }
 
+    @Test
+    fun deepSeekChatKeyIsNeverAvailableForOpenAiTranscription() {
+        val transport = OpenAiTransport(
+            apiKeyProvider = { "deepseek-test-key" },
+            provider = CloudProvider.DEEPSEEK,
+        )
+        assertTrue(transport.isConfigured())
+        assertEquals("", transport.apiKey())
+        assertFalse(com.example.sightbuddy.core.stt.CloudTranscriber(transport).isConfigured())
+    }
+
     @Test(expected = IllegalStateException::class)
     fun switchedOff_refusesToBuildARequest() {
         transport(allowed = false).buildChatCompletionsRequest(JSONObject())

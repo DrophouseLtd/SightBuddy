@@ -218,6 +218,13 @@ private fun SettingsHost(
                 modifier = Modifier.fillMaxSize(),
                 onBack = { showSettings = false },
                 apiKeyPresent = apiKeyPresent,
+                provider = apiKeyStore.provider,
+                onProviderSelected = { provider ->
+                    if (provider != apiKeyStore.provider) {
+                        apiKeyStore.selectProvider(provider)
+                        (context as? Activity)?.recreate()
+                    }
+                },
                 savedKeyPreview = savedKeyPreview,
                 onSaveApiKey = { raw ->
                     apiKeyStore.setKey(raw)
