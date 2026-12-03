@@ -1,5 +1,6 @@
 package com.example.sightbuddy.features.chat
 
+import com.example.sightbuddy.core.language.Languages
 import java.util.Locale
 
 /**
@@ -8,8 +9,9 @@ import java.util.Locale
  * exactly as captured, with no AI. ("Read from image" was one too, in Text
  * chat, until the phone round of 2026-10-24: withdrawn.)
  *
- * Only the keyword as the whole message counts, in English, Finnish or Polish
- * whatever the app language; case, spacing and the punctuation speech
+ * Only the keyword as the whole message counts, in any of the app's languages
+ * ([com.example.sightbuddy.core.language.LanguagePack.readOriginal]) whatever
+ * the app language; case, spacing and the punctuation speech
  * recognition adds ("Read original.") do not matter. Anything said with it
  * ("read the original menu") is a question for the AI, which reads the
  * text out itself when asked (see [ChatPrompts]).
@@ -17,13 +19,9 @@ import java.util.Locale
 object ChatKeywords {
     enum class Keyword { READ_ORIGINAL }
 
-    private val KEYWORDS = mapOf(
-        "read original" to Keyword.READ_ORIGINAL,
-        "read the original" to Keyword.READ_ORIGINAL,
-        "lue alkuperäinen" to Keyword.READ_ORIGINAL,
-        "przeczytaj oryginał" to Keyword.READ_ORIGINAL,
-        "odczytaj oryginał" to Keyword.READ_ORIGINAL,
-    )
+    private val KEYWORDS: Map<String, Keyword> = Languages.ALL
+        .flatMap { it.readOriginal }
+        .associate { it.lowercase(Locale.ROOT) to Keyword.READ_ORIGINAL }
 
     private val SPACES = Regex("\\s+")
 

@@ -1,10 +1,11 @@
 package com.example.sightbuddy.core.language
 
 /**
- * The one-time hint about a missing voice (issue #26, decided 2026-10-24):
- * the first time text in a language the phone has no voice for is read, a
- * pop-up says once that a voice for it can be added in the phone's
- * settings. Then never again: that it was shown is stored.
+ * The hint about a missing voice (issue #26, decided 2026-10-24): the first
+ * time text in a language the phone has no voice for is read, a pop-up says
+ * that a voice for it can be added in the phone's settings. Once for each
+ * language (2026-12-01; it was once ever): the languages told about are
+ * stored.
  *
  * The pop-up must not cut the reading it was found in (it is a pop-up like
  * the others, which silence the app): the language is remembered
@@ -13,12 +14,12 @@ package com.example.sightbuddy.core.language
  * count, with a feature in front and nothing else open. It is marked shown
  * when it is shown.
  *
- * @param shown whether the hint has been shown, ever (stored).
+ * @param shown whether the hint has been shown for a language (stored).
  * @param markShown stores that it has.
  */
 class MissingVoiceHint(
-    private val shown: () -> Boolean,
-    private val markShown: () -> Unit,
+    private val shown: (String) -> Boolean,
+    private val markShown: (String) -> Unit,
 ) {
     private var pending: String? = null
     private var quietChecks = 0
@@ -26,10 +27,10 @@ class MissingVoiceHint(
     /** A language is waiting to be told about. */
     val waiting: Boolean get() = pending != null
 
-    /** [missing] had no voice as a line was said: the first is remembered, unless the hint was shown. */
+    /** [missing] had no voice as a line was said: the first not yet told about is remembered. */
     fun voiceMissing(missing: Set<String>) {
-        if (pending != null || missing.isEmpty() || shown()) return
-        pending = missing.first()
+        if (pending != null) return
+        pending = missing.firstOrNull { !shown(it) } ?: return
         quietChecks = 0
     }
 
@@ -41,7 +42,7 @@ class MissingVoiceHint(
      */
     fun toShow(speechOver: Boolean, featureInFront: Boolean): String? {
         val language = pending ?: return null
-        if (shown()) {
+        if (shown(language)) {
             pending = null
             return null
         }
@@ -51,7 +52,7 @@ class MissingVoiceHint(
         }
         if (++quietChecks < QUIET_CHECKS) return null
         pending = null
-        markShown()
+        markShown(language)
         return language
     }
 

@@ -38,19 +38,19 @@ class ChatPromptsTest {
         ChatPrompts.imageFollowUp("and the colour", onDevice).let { it.system + it.user },
     )
 
-    // Issue #20: Gemma replies in the question's language, and text it writes
-    // out stays in its own language; OpenAI keeps the app-language rule.
+    // Since 2.5.0: one rule on both routes and in
+    // every language. The reply is in the app's language by default; text read
+    // out stays in its own. (Issue #20 had Gemma follow the question's
+    // language; issue #13 kept the reading rule from translating the page.)
+
+    private val replyRule = "Reply in Finnish by default. If the user asks for another language, use that."
+    private val readingRule = "Text you read out from a picture or a page stays in its own language, unless the user asks for a translation."
 
     @Test
-    fun `OpenAI is still told to reply in the app language`() {
-        val rule = OpenAiTransport.replyLanguageInstruction()
-        assertTrue(rule.contains("Vastaa aina suomeksi"))
-        everyRequest(onDevice = false).forEach { assertTrue(it, it.contains("suomeksi")) }
-        // Requests that answer no message from the user keep the rule exactly as it was.
-        listOf(
-            ChatPrompts.documentSummary(page, onDevice = false),
-            ChatPrompts.imageFirst("", onDevice = false),
-        ).forEach { assertTrue(it.system + it.user, (it.system + it.user).contains(rule)) }
+    fun `the reply is in the app language by default, on both routes`() {
+        for (onDevice in listOf(false, true)) {
+            everyRequest(onDevice).forEach { assertTrue(it, it.contains(replyRule)) }
+        }
     }
 
     /** Every request that answers the user's message, as system + user. */
@@ -58,45 +58,30 @@ class ChatPromptsTest {
         (textQuestions(onDevice) + imageQuestions(onDevice)).map { it.system + it.user }
 
     @Test
-    fun `on OpenAI, text read out is not translated into the app language`() {
-        // "Vastaa aina suomeksi" at the end outweighed the reading rule: a
-        // Finnish user reading an English page heard it in Finnish.
-        readingRequests(onDevice = false).forEach { request ->
-            assertFalse(request, request.contains(OpenAiTransport.replyLanguageInstruction()))
-            // Written in the target language, as the app-language rule is.
-            assertTrue(request, request.contains("omat sanasi aina suomeksi"))
-            assertTrue(request, request.contains("pysyy alkuperäisellä kielellään"))
-            assertTrue(request, request.contains("ellei käyttäjä pyydä käännöstä"))
+    fun `text read out is not translated into the app language, on both routes`() {
+        for (onDevice in listOf(false, true)) {
+            readingRequests(onDevice).forEach { assertTrue(it, it.contains(readingRule)) }
         }
     }
 
     @Test
-    fun `in an English app the reading rule is in English`() {
-        Locale.setDefault(Locale.ENGLISH)
-        readingRequests(onDevice = false).forEach { request ->
-            assertFalse(request, request.contains(OpenAiTransport.replyLanguageInstruction()))
-            assertTrue(request, request.contains("Always reply in English in your own words"))
-            assertTrue(request, request.contains("Text you read out stays in its original language"))
-        }
-    }
-
-    @Test
-    fun `in a Finnish app Gemma writes its own words in Finnish, and text read out stays in its own`() {
+    fun `Gemma no longer follows the question's language`() {
         // The phone, 2026-11-07: in a Finnish app Gemma answered in English, as
         // the summary after a picture has no question of the user's to follow.
         everyRequest(onDevice = true).forEach { request ->
-            assertTrue(request, request.contains("suomeksi"))
-            assertTrue(request, request.contains("original language"))
             assertFalse(request, request.contains("language of the user's question"))
+            assertTrue(request, request.contains(readingRule))
         }
     }
 
     @Test
-    fun `in an English app Gemma replies in the question's language and keeps quoted text in its own`() {
+    fun `in an English app the same rules name English`() {
         Locale.setDefault(Locale.ENGLISH)
-        everyRequest(onDevice = true).forEach { request ->
-            assertTrue(request, request.contains("language of the user's question"))
-            assertTrue(request, request.contains("original language"))
+        for (onDevice in listOf(false, true)) {
+            everyRequest(onDevice).forEach { request ->
+                assertTrue(request, request.contains("Reply in English by default."))
+                assertFalse(request, request.contains("Finnish"))
+            }
         }
     }
 

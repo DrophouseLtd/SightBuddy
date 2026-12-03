@@ -17,11 +17,19 @@ import org.junit.Test
  * the pop-up waits until the speech has ended (checked twice running, so a
  * gap between two sentences does not count), with a feature in front and
  * nothing else open. It is marked shown when it is actually shown.
+ *
+ * Polish (2026-12-01): once for each language, not once ever. A missing
+ * voice for the app's own language at startup used to use up the one hint,
+ * so a later language without a voice was never told about.
  */
 class MissingVoiceHintTest {
 
-    private var stored = false
-    private fun hint() = MissingVoiceHint(shown = { stored }, markShown = { stored = true })
+    private val storedLanguages = mutableSetOf<String>()
+    private val stored get() = storedLanguages.isNotEmpty()
+    private fun hint() = MissingVoiceHint(
+        shown = { it in storedLanguages },
+        markShown = { storedLanguages += it },
+    )
 
     /** Checks [times] times running; the last answer. */
     private fun MissingVoiceHint.check(times: Int, speechOver: Boolean = true, featureInFront: Boolean = true): String? {
@@ -60,16 +68,28 @@ class MissingVoiceHintTest {
     }
 
     @Test
-    fun `it is shown once ever`() {
+    fun `it is shown once for each language`() {
         val hint = hint()
         hint.voiceMissing(setOf("zh"))
         assertEquals("zh", hint.check(2))
+        hint.voiceMissing(setOf("zh"))
+        assertNull("the same language again: nothing", hint.check(5))
         hint.voiceMissing(setOf("ar"))
-        assertNull(hint.check(5))
+        assertEquals("another language is told about", "ar", hint.check(2))
         // After a restart too.
         val again = hint()
         again.voiceMissing(setOf("ar"))
+        again.voiceMissing(setOf("zh"))
         assertNull(again.check(5))
+        assertFalse(again.waiting)
+    }
+
+    @Test
+    fun `a language already told about does not hide one that was not`() {
+        storedLanguages += "pl"
+        val hint = hint()
+        hint.voiceMissing(setOf("pl", "ar"))
+        assertEquals("ar", hint.check(2))
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.example.sightbuddy.features.chat
 
-import java.util.Locale
 import com.example.sightbuddy.core.OpenAiTransport
 
 /**
@@ -23,30 +22,17 @@ object ChatPrompts {
     )
 
     /**
-     * Gemma's rule for the reply's language (issue #20), in place of the app's
-     * language: it answers in the language it is asked in, and text it writes
-     * out (Arabic, say) stays as it is.
+     * The rule for the reply's language: the app's language by default, on
+     * both routes and in every language (2.5.0). [reading]: the request answers the user's message, which
+     * may ask for the text to be read out or quoted, so the text keeps its own
+     * language (issue #13). Gemma always gets the reading rule: it used to
+     * answer in the question's language (issue #20), and answered the summary
+     * after a picture, which has no question of the user's, in English
+     * (issue #28).
      */
-    const val ON_DEVICE_LANGUAGE_INSTRUCTION =
-        " Reply in the language of the user's question. Text you quote or write out stays in its " +
-            "original language, unless the user asks for a translation."
-
-    /**
-     * The rule for the reply's language on this route. OpenAI keeps the app's
-     * language, so a Finnish user is answered in Finnish whatever they say.
-     * [reading]: the request answers the user's message, which may ask for the
-     * text to be read out or quoted, so on OpenAI only the AI's own words
-     * follow the app language and the text keeps its own (issue #13); Gemma's
-     * rule says so already. In a Finnish app Gemma gets that reading rule too:
-     * following the question's language, it answered the summary after a
-     * picture, which has no question of the user's, in English (issue #28).
-     */
-    fun languageRule(onDevice: Boolean, reading: Boolean = false): String = when {
-        onDevice && Locale.getDefault().language in setOf("fi", "pl") -> OpenAiTransport.readingLanguageInstruction()
-        onDevice -> ON_DEVICE_LANGUAGE_INSTRUCTION
-        reading -> OpenAiTransport.readingLanguageInstruction()
-        else -> OpenAiTransport.replyLanguageInstruction()
-    }
+    fun languageRule(onDevice: Boolean, reading: Boolean = false): String =
+        if (reading || onDevice) OpenAiTransport.readingLanguageInstruction()
+        else OpenAiTransport.replyLanguageInstruction()
 
     // Reading (issue #13). The skills (Look for, Read in full, Read from image)
     // were dropped on 2026-10-28: Gemma did not follow them, summarising

@@ -33,6 +33,13 @@ class FeedbackEmailTest {
         R.string.feedback_value_off to "off",
         R.string.feedback_value_yes to "yes",
         R.string.feedback_value_no to "no",
+        R.string.feedback_detail_local_ai to "On-device AI",
+        R.string.feedback_detail_gpu to "Graphics",
+        R.string.feedback_detail_chip to "Chip",
+        R.string.feedback_detail_memory to "Memory",
+        R.string.feedback_detail_thermal to "Thermal status",
+        R.string.feedback_detail_last_exit to "Last exit",
+        R.string.feedback_detail_ai_problems to "AI problems in this version",
     )
     private val say: (Int, Array<out Any>) -> String = { id, args -> english.getValue(id).format(*args) }
 
@@ -54,6 +61,13 @@ class FeedbackEmailTest {
         speechRecognition = "Whisper (recommended)",
         onDeviceChat = false,
         apiKeySaved = true,
+        localAi = "GPU, loaded in 5.1 s, warmed up in 6.7 s",
+        gpu = "Mali-G57 MC2",
+        chip = "MT6789",
+        memory = "7.4 GB, 0.8 GB available, 3.0 GB in swap",
+        thermal = "0",
+        lastExit = "not responding (ANR)",
+        aiProblems = "app stopped 1, froze 0, failed to start 0, TalkBack dropped out 0",
     )
 
     @Test
@@ -90,6 +104,13 @@ class FeedbackEmailTest {
                 "Speech recognition: Whisper (recommended)",
                 "Use local chat AI: off",
                 "OpenAI API key saved: yes",
+                "On-device AI: GPU, loaded in 5.1 s, warmed up in 6.7 s",
+                "Graphics: Mali-G57 MC2",
+                "Chip: MT6789",
+                "Memory: 7.4 GB, 0.8 GB available, 3.0 GB in swap",
+                "Thermal status: 0",
+                "Last exit: not responding (ANR)",
+                "AI problems in this version: app stopped 1, froze 0, failed to start 0, TalkBack dropped out 0",
             ),
             body.lines(),
         )

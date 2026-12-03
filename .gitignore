@@ -45,3 +45,7 @@ RELEASE_*.md
 
 # Worktrees made for parallel agents
 .claude/worktrees/
+
+# Pasted user feedback (private, may contain personal details)
+Feedback.txt
+Feedback.md

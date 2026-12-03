@@ -31,7 +31,8 @@ import com.example.sightbuddy.ui.theme.actionButtonText
 import com.example.sightbuddy.ui.theme.currentBrand
 
 /**
- * Shown once ever (issue #26, decided 2026-10-24): text in a language the
+ * Shown once for each language (issue #26, decided 2026-10-24; once ever
+ * until 2026-12-01): text in a language the
  * phone has no voice for was just read, so it was said with the usual
  * voice. Says that a voice for [languageName] can be added in the phone's
  * settings (no menu named: it differs between phones). One button, OK.

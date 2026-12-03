@@ -92,7 +92,6 @@ import com.example.sightbuddy.ui.screens.ObjectPickerDialog
 import com.example.sightbuddy.ui.screens.SettingsScreen
 import com.example.sightbuddy.ui.screens.ChoiceRespectedDialog
 import com.example.sightbuddy.ui.screens.CloudSttDialog
-import com.example.sightbuddy.ui.screens.LanguageSwitchDialog
 import com.example.sightbuddy.ui.screens.ModelSetupDialog
 import com.example.sightbuddy.ui.screens.MemoriesScreen
 import com.example.sightbuddy.ui.screens.BarToggle
@@ -120,6 +119,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.sightbuddy.core.MemoryEntry
 import com.example.sightbuddy.core.MemoryNames
 import com.example.sightbuddy.core.MemoryStore
+import com.example.sightbuddy.core.llm.GemmaHealth
 import com.example.sightbuddy.core.llm.LocalGemma
 import com.example.sightbuddy.core.llm.PromptTooLongException
 import java.io.File
@@ -195,6 +195,7 @@ class MainActivity : ComponentActivity() {
         localGemma = LocalGemma(this)
         memoryStore = MemoryStore(this)
         runGemmaEval(intent)
+        runGemmaHealthTest(intent)
         // Not on a recreate (a language change): the shortcut was used once.
         if (savedInstanceState == null) shortcutFeature = shortcutFeatureOf(intent)
         voiceInputService = VoiceInputService(
@@ -231,6 +232,8 @@ class MainActivity : ComponentActivity() {
                 network = getString(R.string.error_no_network),
                 keyRejected = getString(R.string.error_key_rejected),
                 rateLimited = getString(R.string.error_rate_limited),
+                noCredits = getString(R.string.error_no_credits),
+                refused = getString(R.string.error_refused),
                 service = { code -> getString(R.string.error_service, code) },
                 apiOff = getString(R.string.error_api_off),
                 localFailed = getString(R.string.error_local_failed),
@@ -323,6 +326,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         runGemmaEval(intent)
+        runGemmaHealthTest(intent)
         // An app shortcut with the app running: straight to its feature. A tap
         // on the icon also arrives here (singleTop) and changes nothing.
         shortcutFeatureOf(intent)?.let { feature ->
@@ -430,6 +434,23 @@ class MainActivity : ComponentActivity() {
             val started = SystemClock.elapsedRealtime()
             val answer = runCatching { localGemma.complete(body) }.getOrElse { "failed: $it" }
             Log.i("GEMMA-EVAL", "${java.io.File(path).name} ${android.os.SystemClock.elapsedRealtime() - started} ms: $answer")
+        }
+    }
+
+    /**
+     * Debug builds only: as if the phone had struggled with Gemma, to try the
+     * pop-up (issue #33). died, start, talkback, stall (twice to count), or
+     * reset to forget this version's record and try again:
+     *   adb shell am start -n <app id>/com.example.sightbuddy.MainActivity --es gemma_health_test died
+     */
+    private fun runGemmaHealthTest(intent: Intent?) {
+        if (!BuildConfig.DEBUG) return
+        when (intent?.getStringExtra("gemma_health_test")) {
+            "died" -> localGemma.health.simulate(GemmaHealth.Problem.DIED)
+            "start" -> localGemma.health.simulate(GemmaHealth.Problem.START_FAILED)
+            "stall" -> localGemma.health.simulate(GemmaHealth.Problem.STALL)
+            "talkback" -> localGemma.health.simulate(GemmaHealth.Problem.SCREEN_READER_DROPPED)
+            "reset" -> localGemma.health.resetForDebug()
         }
     }
 
@@ -561,10 +582,16 @@ fun SightBuddyApp(
     // read from it directly.
     val gemmaInstalled by localGemma.installedState.collectAsState()
     val useLocalChat by settingsManager.useLocalChat.collectAsState()
+    // A due pop-up holds the launch load back; its answer lets it go (issue #33).
+    val gemmaHealthPending by localGemma.health.pending.collectAsState()
+    val gemmaHealthBusy by localGemma.health.busy.collectAsState()
     settingsManager.sttChoice.collectAsState().value
     val sttModelDownloadState by sttModelManager.downloadState.collectAsState()
     val sttModelsReady = sttModelDownloadState is SttModelManager.DownloadState.Ready
     val apiKeyPresent by apiKeyStore.keyPresent.collectAsState()
+    // Changes with the key itself, so swapping an OpenAI key for an OpenRouter
+    // one (or back) re-runs what depends on the key's service (#12).
+    val apiKeyPreview by apiKeyStore.keyPreview.collectAsState()
     val useApi by settingsManager.useApi.collectAsState()
     val apiAllowed = apiKeyPresent && useApi
     val llmChatEnabled = apiAllowed || (gemmaInstalled && useLocalChat)
@@ -583,11 +610,13 @@ fun SightBuddyApp(
     val effectiveTextPreviewEnabled = textPreviewEnabled || !llmChatEnabled
 
     with(c) {
-        LaunchedEffect(gemmaInstalled, effectiveStt, useLocalChat) { syncGemmaLoaded() }
+        LaunchedEffect(gemmaInstalled, effectiveStt, useLocalChat, gemmaHealthPending) { syncGemmaLoaded() }
+        // The pop-up waits until the app has finished speaking (issue #33).
+        LaunchedEffect(gemmaHealthPending, gemmaHealthBusy) { waitForQuietBeforeGemmaNotice() }
         LaunchedEffect(sttModelsReady) { onSttModelsReadyChanged() }
-        LaunchedEffect(cloudSttEnabled, apiAllowed) { syncCloudTranscriber() }
+        LaunchedEffect(cloudSttEnabled, apiAllowed, apiKeyPreview) { syncCloudTranscriber() }
         LaunchedEffect(llmChatEnabled) { syncImageChatAvailable() }
-        LaunchedEffect(apiAllowed, cloudSttAsked, showTerms, onboardingBlocking) { offerCloudStt() }
+        LaunchedEffect(apiAllowed, apiKeyPreview, cloudSttAsked, showTerms, onboardingBlocking) { offerCloudStt() }
         LaunchedEffect(ttsRate, ttsInitialized) { applySpeechRate() }
         LaunchedEffect(appInForeground, isListening, showTerms, popupOpen, showSettings, onboardingBlocking) {
             syncAppSpeech()
@@ -604,7 +633,9 @@ fun SightBuddyApp(
         }
         LaunchedEffect(showSettings) { onSettingsChanged() }
         LaunchedEffect(cameraDisabled) { onCameraDisabledChanged() }
-        LaunchedEffect(onboardingBlocking, showTerms, appInForeground) { offerModelSetup() }
+        // Also once the GPU has been asked: the offer waits for it (issue #33).
+        val gpuAsked = gpuChecked.collectAsState().value
+        LaunchedEffect(onboardingBlocking, showTerms, appInForeground, gpuAsked) { offerModelSetup() }
         LaunchedEffect(isListening) { onListeningChanged() }
         LaunchedEffect(appInForeground, ttsInitialized) { onReturnToApp() }
         LaunchedEffect(Unit) { collectVoiceEvents() }

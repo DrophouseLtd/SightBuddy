@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sightbuddy.R
+import com.example.sightbuddy.core.LanguageStore
 import com.example.sightbuddy.ui.buttonSemantics
 import com.example.sightbuddy.ui.theme.Brand
 
@@ -90,36 +91,19 @@ fun TermsAcceptanceOverlay(
 
             // A pair of radio buttons: TalkBack says which is selected, and
             // "Selected" as soon as one is tapped.
+            // Every language of the app, from its one list (LanguageStore.SUPPORTED).
             Row(modifier = Modifier.fillMaxWidth().selectableGroup()) {
-                LanguageChoiceButton(
-                    label = stringResource(R.string.language_english),
-                    contentDescription = stringResource(R.string.language_english_cd),
-                    selected = languageChosen && currentLanguage == "en",
-                    fallbackBg = secondaryBg,
-                    fallbackText = textColor,
-                    onClick = { onSelectLanguage("en") },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                LanguageChoiceButton(
-                    label = stringResource(R.string.language_finnish),
-                    contentDescription = stringResource(R.string.language_finnish_cd),
-                    selected = languageChosen && currentLanguage == "fi",
-                    fallbackBg = secondaryBg,
-                    fallbackText = textColor,
-                    onClick = { onSelectLanguage("fi") },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                LanguageChoiceButton(
-                    label = stringResource(R.string.language_polish),
-                    contentDescription = stringResource(R.string.language_polish_cd),
-                    selected = languageChosen && currentLanguage == "pl",
-                    fallbackBg = secondaryBg,
-                    fallbackText = textColor,
-                    onClick = { onSelectLanguage("pl") },
-                    modifier = Modifier.weight(1f),
-                )
+                LanguageStore.SUPPORTED.forEachIndexed { index, tag ->
+                    if (index > 0) Spacer(modifier = Modifier.width(12.dp))
+                    LanguageChoiceButton(
+                        label = stringResource(LanguageStore.ownNameRes(tag)),
+                        selected = languageChosen && currentLanguage == tag,
+                        fallbackBg = secondaryBg,
+                        fallbackText = textColor,
+                        onClick = { onSelectLanguage(tag) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(36.dp))
@@ -169,22 +153,27 @@ fun TermsAcceptanceOverlay(
     }
 }
 
+/**
+ * One language, as a radio button named in itself ("Suomi"): onboarding and
+ * the Settings picker ([LanguagePickerDialog]).
+ */
 @Composable
-private fun LanguageChoiceButton(
+internal fun LanguageChoiceButton(
     label: String,
-    contentDescription: String,
     selected: Boolean,
     fallbackBg: Color,
     fallbackText: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selectedBg: Color = Brand.Sky,
+    selectedText: Color = Color.Black,
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(
                 if (selected) {
-                    Brand.Sky
+                    selectedBg
                 } else {
                     fallbackBg
                 }
@@ -196,7 +185,7 @@ private fun LanguageChoiceButton(
         Text(
             text = label,
             color = if (selected) {
-                Color.Black
+                selectedText
             } else {
                 fallbackText
             },

@@ -62,6 +62,8 @@ import com.example.sightbuddy.core.LaunchFocus
 import com.example.sightbuddy.core.ModeNames
 import com.example.sightbuddy.core.ModelDownloadService
 import com.example.sightbuddy.core.ModelSetup
+import com.example.sightbuddy.core.GpuInfo
+import com.example.sightbuddy.core.llm.GemmaHealth
 import com.example.sightbuddy.core.NoticeDelivery
 import com.example.sightbuddy.core.NetworkStatusManager
 import com.example.sightbuddy.core.OpenAiTransport
@@ -106,7 +108,7 @@ import com.example.sightbuddy.features.chat.PageCornerModel
 import com.example.sightbuddy.features.chat.PageCorners
 import com.example.sightbuddy.features.chat.PageLock
 import com.example.sightbuddy.features.chat.TextSections
-import com.example.sightbuddy.features.vision.CocoFinnish
+import com.example.sightbuddy.features.vision.CocoNames
 import com.example.sightbuddy.features.vision.ColorIdAnalyzer
 import com.example.sightbuddy.features.vision.DetectionRules
 import com.example.sightbuddy.features.vision.DiscoverConfirm
@@ -120,7 +122,6 @@ import com.example.sightbuddy.ui.screens.CloudSttDialog
 import com.example.sightbuddy.ui.screens.GemmaDownloadDialog
 import com.example.sightbuddy.ui.screens.HelpDialog
 import com.example.sightbuddy.ui.screens.HomeScreen
-import com.example.sightbuddy.ui.screens.LanguageSwitchDialog
 import com.example.sightbuddy.ui.screens.MemoriesScreen
 import com.example.sightbuddy.ui.screens.ModelSetupDialog
 import com.example.sightbuddy.ui.screens.ObjectPickerDialog
@@ -202,6 +203,10 @@ private const val PREVIOUS_ANSWER_STOP_MS = 3_000L
 
 /** How often the missing-voice hint checks whether the reading has ended (issue #26). */
 private const val MISSING_VOICE_CHECK_MS = 500L
+
+/** How long the app must have said nothing before the "phone struggles" pop-up (issue #33). */
+private const val GEMMA_NOTICE_QUIET_MS = 1_500L
+private const val GEMMA_NOTICE_POLL_MS = 250L
 
 /** The working tick: how long an answer may take before it starts, and its beat. */
 private const val WORKING_TICK_DELAY_MS = 700L
@@ -507,7 +512,71 @@ class AppController(
         // On only when it can answer: the switch on and the model on the phone.
         onDeviceChat = localAiReady,
         apiKeySaved = apiKeyPresent,
+        localAi = localAiDetail(),
+        gpu = gpuInfo.renderer ?: "-",
+        chip = chipName(),
+        memory = memoryDetail(),
+        thermal = thermalDetail(),
+        lastExit = lastExitDetail(),
+        aiProblems = localGemma.health.record().let { r ->
+            context.getString(R.string.feedback_ai_problems_value, r.deaths, r.stalls, r.startFailures, r.screenReaderDrops)
+        },
     )
+
+    // The technical lines of the feedback email (issue #33). Each one says "-" rather
+    // than fail: the email must open whatever the phone will not tell.
+
+    private fun localAiDetail(): String {
+        val report = localGemma.loadReport
+        return when {
+            !gemmaInstalled -> context.getString(R.string.feedback_ai_not_downloaded)
+            !useLocalChat -> context.getString(R.string.feedback_ai_off)
+            report.failure != null -> context.getString(R.string.feedback_ai_failed, report.failure)
+            report.loadMs != null -> context.getString(
+                R.string.feedback_ai_loaded,
+                seconds(report.loadMs),
+                report.warmUpMs?.let(::seconds) ?: "-",
+            )
+            else -> context.getString(R.string.feedback_ai_not_loaded)
+        }
+    }
+
+    private fun seconds(ms: Long) = String.format(java.util.Locale.getDefault(), "%.1f", ms / 1000.0)
+
+    private fun chipName(): String {
+        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else null
+        return soc?.takeUnless { it.isBlank() || it == Build.UNKNOWN } ?: Build.HARDWARE
+    }
+
+    private fun memoryDetail(): String = runCatching {
+        val manager = context.getSystemService(android.app.ActivityManager::class.java)
+        val info = android.app.ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
+        context.getString(
+            R.string.feedback_memory_value,
+            size(info.totalMem),
+            size(info.availMem),
+            swapUsedBytes()?.let(::size) ?: "-",
+        )
+    }.getOrDefault("-")
+
+    /** Swap in use, from /proc/meminfo (kB), or null if it cannot be read. */
+    private fun swapUsedBytes(): Long? = runCatching {
+        val values = java.io.File("/proc/meminfo").readLines().associate { line ->
+            line.substringBefore(':').trim() to line.substringAfter(':').trim().substringBefore(' ').toLong()
+        }
+        ((values.getValue("SwapTotal") - values.getValue("SwapFree")) * 1024).coerceAtLeast(0)
+    }.getOrNull()
+
+    private fun thermalDetail(): String = runCatching {
+        context.getSystemService(android.os.PowerManager::class.java).currentThermalStatus.toString()
+    }.getOrDefault("-")
+
+    private fun lastExitDetail(): String = runCatching {
+        context.getSystemService(android.app.ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(context.packageName, 0, 1)
+            .firstOrNull()?.let { GemmaHealth.exitName(it.reason) }
+    }.getOrNull() ?: "-"
 
     var findObjectTarget by mutableStateOf("")
     var showObjectPicker by mutableStateOf(false)
@@ -592,7 +661,7 @@ class AppController(
     val useLocalChat get() = settingsManager.useLocalChat.value
     // Gemma answers in any language (Finnish prompts as for OpenAI); it is only
     // recommended, and used for speech, in English.
-    val english get() = languageStore.isEnglish()
+    val english get() = languageStore.servedByLocalModels()
     val localAiReady get() = gemmaInstalled && useLocalChat
     // Gemma holds about 2 GB: load it only while something will use it.
     // The phone's specs decide the recommended setup. Re-read when models come
@@ -611,30 +680,45 @@ class AppController(
         }
     // Follows the free space, as the remembered value it replaces did: reading
     // the RAM is a call into the system.
-    private var deviceTierFor: Long? = null
+    // The GPU's name, read once off the main thread: a weak GPU is not recommended
+    // Gemma (issue #33). Until it is known nothing changes.
+    private val gpuInfo = GpuInfo(context).also { info -> scope.launch(Dispatchers.Default) { info.read() } }
+
+    /** The GPU has been asked; the screen collects it so the tier is read again then. */
+    val gpuChecked = gpuInfo.checked
+    private var deviceTierFor: Pair<Long, Boolean>? = null
     private var deviceTierRead = ModelSetup.Tier.NONE
     val deviceTier: ModelSetup.Tier
         get() {
-            val space = freeSpace
-            if (space != deviceTierFor) {
-                deviceTierFor = space
-                deviceTierRead = ModelSetup.tier(ModelSetup.totalRamBytes(context), space, english = english)
+            val key = freeSpace to gpuInfo.weak
+            if (key != deviceTierFor) {
+                deviceTierFor = key
+                deviceTierRead = ModelSetup.tier(
+                    ModelSetup.totalRamBytes(context), key.first, english = english, weakGpu = key.second,
+                )
             }
             return deviceTierRead
         }
     val setupModelsRes get() =
         if (deviceTier == ModelSetup.Tier.FULL) R.string.setup_models_full else R.string.setup_models_whisper
-    val setupOffered get() = deviceTier != ModelSetup.Tier.NONE && !sttModelsReady && !gemmaInstalled &&
-        gemmaDownloadPercent == null && sttModelDownloadState !is SttModelManager.DownloadState.Downloading
+    // Not before the GPU has been asked (issue #33): a first launch on a weak GPU
+    // must not be offered Gemma while its name is still being read.
+    val setupOffered get() = gpuChecked.value && deviceTier != ModelSetup.Tier.NONE && !sttModelsReady &&
+        !gemmaInstalled && gemmaDownloadPercent == null &&
+        sttModelDownloadState !is SttModelManager.DownloadState.Downloading
     val effectiveStt get() = SttChoice.effective(
         chosen = SttChoice.fromKey(sttChoiceKey),
         whisperReady = sttModelsReady,
         gemmaInstalled = gemmaInstalled,
-        english = languageStore.isEnglish(),
+        english = languageStore.servedByLocalModels(),
     )
     suspend fun syncGemmaLoaded() {
+        // If the last run died while Gemma worked, the pop-up asks before Gemma
+        // loads again (issue #33): loading first could freeze the screen it is on.
+        localGemma.health.awaitLastExitCheck()
         val forSpeech = effectiveStt == SttChoice.GEMMA
         if (gemmaInstalled && (useLocalChat || forSpeech)) {
+            if (localGemma.health.pending.value != null && !localGemma.health.busy.value) return
             localGemma.loadIfPresent()
         } else {
             withContext(Dispatchers.Default) { localGemma.release() }
@@ -653,9 +737,9 @@ class AppController(
     val cloudSttEnabled get() = settingsManager.cloudStt.value
     val speech get() = run {
         SpeechAvailability(
-            modelServesLanguage = languageStore.isEnglish(),
+            modelServesLanguage = languageStore.servedByLocalModels(),
             modelDownloaded = sttModelsReady || gemmaInstalled,
-            cloudEnabled = cloudSttEnabled && apiAllowed,
+            cloudEnabled = cloudSttEnabled && cloudSttOffered,
             localEnabled = effectiveStt != SttChoice.ANDROID,
         )
     }
@@ -1062,16 +1146,58 @@ class AppController(
     }
 
     /**
+     * The pop-up when the phone seems to struggle with Gemma (issue #33): once
+     * Gemma is not working and no first-run screen or update pop-up is up. At
+     * most once per app version ([GemmaHealth]); nothing is turned off unless
+     * the user chooses it.
+     */
+    val gemmaHealthNotice: GemmaHealth.Notice?
+        get() = localGemma.health.pending.value?.takeIf {
+            // Not to ask to turn off what is already off, or a model no longer here.
+            gemmaInstalled && useLocalChat && gemmaNoticeQuiet &&
+                !localGemma.health.busy.value && !onboardingBlocking && !showUpdateNotice
+        }
+
+    /**
+     * True once nothing has been said for a moment since Gemma stopped working:
+     * the pop-up's title would otherwise cut short an answer still being read.
+     */
+    var gemmaNoticeQuiet by mutableStateOf(false)
+        private set
+
+    /** Run while a pop-up is due and Gemma is not working; ends when the app has been quiet. */
+    suspend fun waitForQuietBeforeGemmaNotice() {
+        gemmaNoticeQuiet = false
+        if (localGemma.health.pending.value == null || localGemma.health.busy.value) return
+        var quietSince: Long? = null
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            if (ttsService.isSpeaking()) quietSince = null else if (quietSince == null) quietSince = now
+            if (quietSince != null && now - quietSince >= GEMMA_NOTICE_QUIET_MS) break
+            delay(GEMMA_NOTICE_POLL_MS)
+        }
+        gemmaNoticeQuiet = true
+    }
+
+    // No spoken confirmation: the button says what it does (the user, 2026-11-21).
+    fun turnOffLocalAiFromNotice() {
+        localGemma.health.answered()
+        settingsManager.setUseLocalChat(false)
+    }
+
+    fun keepLocalAiFromNotice() = localGemma.health.answered()
+
+    /**
      * The one-time hint (issue #26): the language, as a code, of text that
      * was read with no voice of its own on the phone; null when not shown.
-     * Shown once ever ([MissingVoiceHint]), and only once that reading is
+     * Shown once for each language ([MissingVoiceHint]), and only once that reading is
      * over, with a feature in front: the pop-up must not cut it.
      */
     var missingVoiceLanguage by mutableStateOf<String?>(null)
 
     private val missingVoiceHint = MissingVoiceHint(
-        shown = { settingsManager.missingVoiceHintShown() },
-        markShown = { settingsManager.markMissingVoiceHintShown() },
+        shown = { settingsManager.missingVoiceHintShown(it) },
+        markShown = { settingsManager.markMissingVoiceHintShown(it) },
     )
 
     /** Waits for the reading to end, then shows the hint; while the hint waits. */
@@ -1113,15 +1239,16 @@ class AppController(
      * user running Whisper already has the good path and does not need to spend
      * anything, so they are not offered it.
      */
-    // Always offered, so the setting can always be found and turned off. It used
-    // to hide once the free model was installed, which meant someone who had turned
-    // it on earlier could not see what they were still paying for.
-    val cloudSttOffered get() = true
+    // Offered whenever the key is OpenAI's, so the setting can always be found and
+    // turned off. It used to hide once the free model was installed, which meant
+    // someone who had turned it on earlier could not see what they were still
+    // paying for. An OpenRouter key has no speech recognition (#12): not offered.
+    val cloudSttOffered get() = apiAllowed && cloudTranscriber.isConfigured()
 
     // The service only uses it when the user has said yes and a key exists.
     suspend fun syncCloudTranscriber() {
         voiceInputService.cloudTranscriber =
-            if (cloudSttEnabled && apiAllowed) cloudTranscriber else null
+            if (cloudSttEnabled && cloudSttOffered) cloudTranscriber else null
     }
 
     /**
@@ -1132,7 +1259,7 @@ class AppController(
      */
     suspend fun offerCloudStt() {
         if (showTerms || onboardingBlocking) return
-        if (cloudSttAsked || cloudSttEnabled || !apiAllowed) return
+        if (cloudSttAsked || cloudSttEnabled || !cloudSttOffered) return
         // Anyone not already running the on-device model: every non-English user,
         // and English users who have not downloaded it. Someone already on Whisper
         // has the good path for free and is not asked to pay for another.
@@ -1321,7 +1448,8 @@ class AppController(
      */
     private val screenPopupOpen get() = showHelp || showMemories || showSetupDialog ||
         showSttModelsDialog || showGemmaDialog || showGemmaDownloadDialog || showLanguageDialog ||
-        showCloudSttDialog || showChoiceRespectedDialog || showUpdateNotice || missingVoiceLanguage != null
+        showCloudSttDialog || showChoiceRespectedDialog || showUpdateNotice || missingVoiceLanguage != null ||
+        gemmaHealthNotice != null
 
     suspend fun syncAppSpeech() {
         // Settings is included: feature output must never leak over it. Settings'
@@ -1904,7 +2032,7 @@ class AppController(
                 ttsService.speak(
                     context.getString(
                         R.string.spoken_looking_for,
-                        CocoFinnish.displayName(findObjectTarget),
+                        CocoNames.displayName(findObjectTarget),
                     ),
                     flush = false,
                 )
@@ -2317,7 +2445,7 @@ class AppController(
             when (resolution) {
                 is ObjectCommandResolver.ResolveResult.Activate -> {
                     findObjectTarget = resolution.item
-                    findReply(context.getString(R.string.spoken_looking_for, CocoFinnish.displayName(resolution.item)))
+                    findReply(context.getString(R.string.spoken_looking_for, CocoNames.displayName(resolution.item)))
                     Log.i(
                         "SightBuddyApp",
                         "Find-objects target activated via ${resolution.source} with confidence ${resolution.confidence}"
@@ -2678,7 +2806,7 @@ class AppController(
 
             if (mode == "Find objects" && findObjectTarget.isNotBlank()) {
                 // Re-announce cached target so users know tracking is still active.
-                ttsService.speak(context.getString(R.string.spoken_looking_for, CocoFinnish.displayName(findObjectTarget)), flush = false)
+                ttsService.speak(context.getString(R.string.spoken_looking_for, CocoNames.displayName(findObjectTarget)), flush = false)
             }
         }
 
@@ -2954,7 +3082,7 @@ class AppController(
                             Pair(dets, null)
                         }
                         discoverConfirm.next(detections.map { it.label to it.confidence })?.let {
-                            ttsService.speakWithCooldown(CocoFinnish.displayName(it))
+                            ttsService.speakWithCooldown(CocoNames.displayName(it))
                         }
                     } catch (e: CancellationException) {
                         // Leaving the feature cancels its work: not a failure.

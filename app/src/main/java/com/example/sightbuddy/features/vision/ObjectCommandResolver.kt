@@ -2,6 +2,9 @@ package com.example.sightbuddy.features.vision
 
 import android.util.Log
 import com.example.sightbuddy.core.OpenAiTransport
+import com.example.sightbuddy.core.language.EnglishLanguage
+import com.example.sightbuddy.core.language.LanguagePack
+import com.example.sightbuddy.core.language.Languages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -9,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONObject
+import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
@@ -79,49 +83,24 @@ class ObjectCommandResolver(
     private val minApiActivationConfidence = 0.72f
 
     /**
-     * Alias table actually used for matching: the English synonyms plus, when the
-     * app is in Finnish, the Finnish words. [CocoFinnish.aliases] is empty in any
-     * other language, so English behaviour is untouched.
+     * Alias table actually used for matching: the English synonyms
+     * ([CocoEnglish.aliases]) in every language, plus the app language's own
+     * words ([CocoNames.spokenForms], empty in English).
      */
     private fun activeAliases(): Map<String, String> =
-        aliasMap + CocoFinnish.aliases().mapKeys { (term, _) -> normalize(term) }
+        CocoEnglish.aliases + CocoNames.spokenForms().mapKeys { (term, _) -> normalize(term) }
 
     /**
      * Every spoken form that should score against a given COCO item: the English
-     * label always, plus the Finnish name and its aliases when the app is in
-     * Finnish. Fuzzy-matching these locally keeps inflected Finnish words
-     * ("kirjaan", "tuolilla") off the API path.
+     * label always, plus the app language's names and forms. Fuzzy-matching
+     * these locally keeps inflected words ("kirjaan", "tuolilla") off the API
+     * path.
      */
     private fun surfaceForms(): Map<String, List<String>> {
         val forms = COCO_OBJECTS.associateWith { mutableListOf(normalize(it)) }
-        CocoFinnish.aliases().forEach { (term, item) -> forms[item]?.add(normalize(term)) }
+        CocoNames.spokenForms().forEach { (term, item) -> forms[item]?.add(normalize(term)) }
         return forms
     }
-
-    private val aliasMap = mapOf(
-        "bike" to "bicycle",
-        "cycle" to "bicycle",
-        "motorbike" to "motorcycle",
-        "motor cycle" to "motorcycle",
-        "plane" to "airplane",
-        "aeroplane" to "airplane",
-        "cellphone" to "cell phone",
-        "phone" to "cell phone",
-        "mobile" to "cell phone",
-        "tv screen" to "tv",
-        "television" to "tv",
-        "telly" to "tv",
-        "sofa" to "couch",
-        "fridge" to "refrigerator",
-        "table" to "dining table",
-        "plant" to "potted plant",
-        "trafficlight" to "traffic light",
-        "stoplight" to "traffic light",
-        "hydrant" to "fire hydrant",
-        "mug" to "cup",
-        "cup" to "cup",
-        "glass" to "wine glass"
-    )
 
     /**
      * Resolve a voice command to a COCO object.
@@ -137,21 +116,22 @@ class ObjectCommandResolver(
         }
 
         val normalized = normalize(raw)
-        // In Polish, "mysz" alone can mean an animal. The COCO class is hardware.
-        val allowMouse = Locale.getDefault().language != "pl" || normalized.contains("komputerow")
-        if (Locale.getDefault().language == "pl") {
+        // A label whose name alone means something else counts only with its
+        // further word (CocoLanguage.needsWord: Polish "mysz" is also the animal).
+        val needsWord = CocoNames.needsWord()
+        val allowed = { item: String -> needsWord[item]?.let { normalized.contains(it) } ?: true }
+        if (CocoNames.asksWhenTwoNamed()) {
             val targetTerms = activeAliases() + COCO_OBJECTS.associateWith { it }
             val matchedTerms = targetTerms.asSequence()
-                .filter { (_, item) -> allowMouse || item != "mouse" }
+                .filter { (_, item) -> allowed(item) }
                 .map { (term, item) -> normalize(term) to item }
-                .filter { (term, _) -> Regex("\\b${Regex.escape(term)}\\b").containsMatchIn(normalized) }
+                .filter { (term, _) -> hasPhrase(normalized, term) }
                 .toList()
             // A compound label such as "hot dog" is one target, not hot dog plus dog.
             val targets = matchedTerms.asSequence()
                 .filter { (term, _) ->
                     matchedTerms.none { (longer, _) ->
-                        longer.length > term.length &&
-                            Regex("\\b${Regex.escape(term)}\\b").containsMatchIn(longer)
+                        longer.length > term.length && hasPhrase(longer, term)
                     }
                 }
                 .map { it.second }.distinct().take(2).toList()
@@ -160,20 +140,20 @@ class ObjectCommandResolver(
 
         // --- Path 1a: direct alias lookup ---
         val directAlias = activeAliases()[normalized]
-        if (directAlias != null && directAlias in COCO_OBJECTS && (allowMouse || directAlias != "mouse")) {
+        if (directAlias != null && directAlias in COCO_OBJECTS && allowed(directAlias)) {
             PrivateLog.i(TAG) { "Resolved locally by alias: '$raw' -> '$directAlias'" }
             return@withContext ResolveResult.Activate(directAlias, Source.LOCAL, 1.0f)
         }
 
         // --- Path 1b: exact COCO label match (after normalization) ---
-        val exactMatch = COCO_OBJECTS.find { normalize(it) == normalized && (allowMouse || it != "mouse") }
+        val exactMatch = COCO_OBJECTS.find { normalize(it) == normalized && allowed(it) }
         if (exactMatch != null) {
             PrivateLog.i(TAG) { "Resolved locally by exact match: '$raw' -> '$exactMatch'" }
             return@withContext ResolveResult.Activate(exactMatch, Source.LOCAL, 1.0f)
         }
 
         // --- Path 1c: item/alias embedded inside a longer spoken phrase ---
-        val embeddedMatch = findEmbeddedLocalMatch(normalized, allowMouse)
+        val embeddedMatch = findEmbeddedLocalMatch(normalized, allowed)
         if (embeddedMatch != null) {
             Log.i(
                 TAG,
@@ -183,7 +163,7 @@ class ObjectCommandResolver(
         }
 
         // --- Path 1d: very-high-confidence fuzzy match ---
-        val scored = scoreCandidates(normalized).filter { allowMouse || it.item != "mouse" }
+        val scored = scoreCandidates(normalized).filter { allowed(it.item) }
         val top = scored.firstOrNull()
         val activationThreshold = if (llmEnabled) localActivationThreshold else localOnlyActivationThreshold
         if (top != null && top.score >= activationThreshold) {
@@ -247,29 +227,12 @@ class ObjectCommandResolver(
 
     // --- Text normalization ---
 
-    private fun normalize(text: String): String {
-        val camelSpaced = text.replace(Regex("([a-z])([A-Z])"), "\$1 \$2")
-        val lower = camelSpaced.lowercase(Locale.US)
-        // Fold the Finnish vowels before the a-z filter below strips them: without
-        // this, "henkilö" would normalize to "henkil" and never match its alias.
-        val folded = lower.replace('ä', 'a').replace('ö', 'o').replace('å', 'a')
-        val localized = if (Locale.getDefault().language == "pl") folded
-            .replace('ą', 'a').replace('ć', 'c').replace('ę', 'e').replace('ł', 'l')
-            .replace('ń', 'n').replace('ó', 'o').replace('ś', 's').replace('ź', 'z').replace('ż', 'z')
-        else folded
-        val cleaned = localized.replace(Regex("[^a-z0-9\\s]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        return when {
-            cleaned.endsWith("es") && cleaned.length > 4 -> cleaned.dropLast(2)
-            cleaned.endsWith("s") && cleaned.length > 3 -> cleaned.dropLast(1)
-            else -> cleaned
-        }
-    }
+    private fun normalize(text: String): String =
+        Languages.current().singular(foldForMatching(text))
 
     // --- Local fuzzy scoring ---
 
-    private fun findEmbeddedLocalMatch(normalizedInput: String, allowMouse: Boolean): ScoredCandidate? {
+    private fun findEmbeddedLocalMatch(normalizedInput: String, allowed: (String) -> Boolean): ScoredCandidate? {
         if (normalizedInput.isBlank()) return null
 
         val inputTokens = normalizedInput.split(" ").filter { it.isNotBlank() }.toSet()
@@ -281,13 +244,13 @@ class ObjectCommandResolver(
 
         return terms.asSequence()
             .mapNotNull { (term, item) ->
-                if (item !in COCO_OBJECTS || (!allowMouse && item == "mouse")) return@mapNotNull null
+                if (item !in COCO_OBJECTS || !allowed(item)) return@mapNotNull null
 
                 val normalizedTerm = normalize(term)
                 val termTokens = normalizedTerm.split(" ").filter { it.isNotBlank() }
                 if (termTokens.isEmpty()) return@mapNotNull null
 
-                val phraseMatches = Regex("\\b${Regex.escape(normalizedTerm)}\\b").containsMatchIn(normalizedInput)
+                val phraseMatches = hasPhrase(normalizedInput, normalizedTerm)
                 val allTokensMatch = termTokens.all { it in inputTokens }
                 val anyTokenMatch = termTokens.any { it in inputTokens }
                 val compactTokenMatch = termTokens.any { token ->
@@ -419,12 +382,10 @@ class ObjectCommandResolver(
     }
 
     /**
-     * Only the prompt for the language in use is sent. The two synonym sections
-     * never travel together: an English user pays no Finnish tokens, and a
-     * Finnish user pays no English ones.
+     * The English prompt in every language (2.5.0), plus,
+     * in any other language, one paragraph naming it (see [otherLanguageRule]).
      */
-    private fun systemPrompt(): String =
-        if (CocoFinnish.isActive()) SYSTEM_PROMPT_FI else SYSTEM_PROMPT
+    private fun systemPrompt(): String = systemPrompt(Languages.current())
 
     private fun parseApiDecision(content: String): ApiDecision? {
         return try {
@@ -484,38 +445,59 @@ class ObjectCommandResolver(
         """.trimIndent()
 
         /**
-         * The Finnish counterpart. Same contract, but the spoken command arrives in
-         * Finnish while allowed_items stays English, and the reply to the user must
-         * be Finnish. Sent instead of [SYSTEM_PROMPT], never alongside it.
+         * The prompt for [language]: in English, [SYSTEM_PROMPT]; in any other
+         * language, the same with [otherLanguageRule]. Internal for tests.
          */
-        private val SYSTEM_PROMPT_FI = """
-            You are an object-command resolver for a vision assistant app used by visually impaired people.
-            ${OpenAiTransport.LLM_USER_SAFETY_INSTRUCTION}
-            The user speaks FINNISH. Their speech may be noisy, contain extra words, or use everyday Finnish synonyms.
-            The allowed_items list is in ENGLISH and you must return an English item from it.
+        internal fun systemPrompt(language: LanguagePack): String =
+            if (language === EnglishLanguage) SYSTEM_PROMPT
+            else SYSTEM_PROMPT + "\n\n" + otherLanguageRule(language.englishName)
 
-            IMPORTANT - Finnish to English mapping:
-            Translate the Finnish object the user meant into the matching English item, including inflected
-            and colloquial forms. Examples:
-            - "muki", "kuppi", "kahvikuppi" -> "cup"
-            - "sohva" -> "couch"
-            - "jaakaappi", "jaakaappia" -> "refrigerator"
-            - "kannykka", "puhelin", "matkapuhelin" -> "cell phone"
-            - "lappari", "kannettava", "tietokone" -> "laptop"
-            - "pyora", "fillari" -> "bicycle"
-            - "telkkari", "televisio" -> "tv"
-            - "vessa", "pytty" -> "toilet"
-            - "poyta", "ruokapoyta" -> "dining table"
-            - "ruukkukasvi", "kasvi" -> "potted plant"
-            Apply the same reasoning to any other Finnish word, including partitive and plural forms.
-
-            Extract the intended object from the full sentence and map it to exactly one item from the allowed list.
-            Return ONLY a JSON object with these keys:
-            - action: "activate" if you can confidently match, "clarify" if truly ambiguous between multiple items, "unavailable" if the object genuinely is not on the list.
-            - item: the exact ENGLISH string from allowed_items, or null.
-            - message: a short TTS-friendly sentence IN FINNISH for the user (80 words maximum).
-            - confidence: a number between 0.0 and 1.0.
-            Never return an item that is not in the allowed list. Always write message in Finnish.
+        /**
+         * The user speaks [language], the items stay English: map the words
+         * they meant, inflected and colloquial forms too, and write the message
+         * in [language]. Built from the language's English name, so a new
+         * language needs no prompt of its own.
+         */
+        private fun otherLanguageRule(language: String): String = """
+            The user speaks ${language.uppercase(Locale.ROOT)}. The allowed_items list is in ENGLISH, and you must return an English item from it.
+            Map the $language object the user meant to the matching English item, including inflected, plural and colloquial forms.
+            Write message in $language.
         """.trimIndent()
+
+        /**
+         * [text] as the matcher compares it, in any language: lower case,
+         * accents off Latin letters ("henkilö" -> "henkilo", "żółw" -> "zolw"),
+         * letters and digits of any script kept, everything else a space.
+         */
+        internal fun foldForMatching(text: String): String {
+            val camelSpaced = text.replace(CAMEL_CASE, "\$1 \$2")
+            val lower = camelSpaced.lowercase(Locale.ROOT)
+            // Accent marks are dropped after a Latin letter only: in other
+            // scripts (Devanagari, Arabic) the marks are part of the letters.
+            var latin = false
+            val folded = buildString {
+                Normalizer.normalize(lower, Normalizer.Form.NFD).forEach { c ->
+                    val type = Character.getType(c)
+                    val mark = type == Character.NON_SPACING_MARK.toInt() ||
+                        type == Character.COMBINING_SPACING_MARK.toInt() ||
+                        type == Character.ENCLOSING_MARK.toInt()
+                    if (mark && latin) return@forEach
+                    if (!mark) latin = Character.UnicodeScript.of(c.code) == Character.UnicodeScript.LATIN
+                    append(UNDECOMPOSABLE[c] ?: c.toString())
+                }
+            }
+            return Normalizer.normalize(folded, Normalizer.Form.NFC)
+                .replace(NOT_A_WORD, " ").replace(SPACES, " ").trim()
+        }
+
+        /** Whether [term] is a whole word or words of [text], both folded. */
+        private fun hasPhrase(text: String, term: String): Boolean =
+            term.isNotEmpty() && " $text ".contains(" $term ")
+
+        private val CAMEL_CASE = Regex("(\\p{Ll})(\\p{Lu})")
+        private val NOT_A_WORD = Regex("[^\\p{L}\\p{M}\\p{N}\\s]")
+        private val SPACES = Regex("\\s+")
+        // Latin letters with no accent to take off.
+        private val UNDECOMPOSABLE = mapOf('ł' to "l", 'ı' to "i", 'ø' to "o", 'đ' to "d", 'ß' to "ss", 'æ' to "ae", 'œ' to "oe")
     }
 }

@@ -97,7 +97,6 @@ fun SettingsScreen(
     cloudSttOffered: Boolean = false,
     onRequestCloudStt: () -> Unit = {},
     currentLanguageName: String = "",
-    otherLanguageName: String = "",
     onSwitchLanguage: () -> Unit = {},
     onFeatureHideBlocked: () -> Unit = {},
     onCrashReportingChange: (Boolean) -> Unit = {},
@@ -262,7 +261,7 @@ fun SettingsScreen(
                     whiteMode = whiteMode,
                     onClick = onSwitchLanguage,
                     contentDescription = stringResource(R.string.settings_language_cd, currentLanguageName),
-                    action = stringResource(R.string.settings_language_action, otherLanguageName),
+                    action = stringResource(R.string.settings_language_action),
                 )
             })
 
@@ -1203,7 +1202,7 @@ private fun Modifier.returnFocus(target: FocusRequester, screenReaderOn: Boolean
 
 /**
  * A row that opens something or steps a value along. [action] is what a double
- * tap does, said by TalkBack as its own hint ("Double-tap to switch to Finnish"),
+ * tap does, said by TalkBack as its own hint ("Double-tap to choose the language"),
  * so the row itself says only what it is.
  */
 @Composable

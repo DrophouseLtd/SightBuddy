@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Stores the user's own OpenAI API key (bring-your-own-key mode).
  *
  * The key never leaves the device except in Authorization headers sent
- * directly to api.openai.com. At rest it is encrypted with an AES/GCM key
+ * directly to api.openai.com, or to openrouter.ai for an OpenRouter key. At rest it is encrypted with an AES/GCM key
  * held in the Android Keystore (non-exportable, hardware-backed where
  * available), so the preference file alone is not enough to recover it.
  */
@@ -101,8 +101,9 @@ class ApiKeyStore(context: Context) {
 
         /**
          * Enough of a key to recognise it, never enough to use it: the start,
-         * which for OpenAI keys is mostly the fixed "sk-proj-" prefix, and the
-         * last four, as OpenAI's own dashboard shows them.
+         * which is mostly the service's fixed prefix ("sk-proj-" for OpenAI,
+         * "sk-or-v1-" for OpenRouter), and the last four, as OpenAI's own
+         * dashboard shows them.
          */
         fun preview(key: String): String = when {
             key.isBlank() -> ""

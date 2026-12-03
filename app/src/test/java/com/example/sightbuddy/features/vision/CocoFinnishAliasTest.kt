@@ -81,19 +81,18 @@ class CocoFinnishAliasTest {
 
     @Test
     fun spokenNamesAreFinnishWhileFinnishIsActive() {
-        assertEquals("kuppi", CocoFinnish.displayName("cup"))
-        assertEquals("kannettava tietokone", CocoFinnish.displayName("laptop"))
+        assertEquals("kuppi", CocoNames.displayName("cup"))
+        assertEquals("kannettava tietokone", CocoNames.displayName("laptop"))
         // Unknown labels pass through untouched.
-        assertEquals("wombat", CocoFinnish.displayName("wombat"))
+        assertEquals("wombat", CocoNames.displayName("wombat"))
     }
 
     @Test
     fun aliasesAreInertInEnglish() {
         Locale.setDefault(Locale.UK)
 
-        assertTrue(CocoFinnish.aliases().isEmpty())
-        assertFalse(CocoFinnish.isActive())
-        assertEquals("cup", CocoFinnish.displayName("cup"))
+        assertTrue(CocoNames.spokenForms().isEmpty())
+        assertEquals("cup", CocoNames.displayName("cup"))
 
         val result = resolve("muki")
         assertFalse(
@@ -106,7 +105,7 @@ class CocoFinnishAliasTest {
     fun everyFinnishNameResolvesBackToItsLabel() {
         // Guards against a typo in the table silently dropping an object.
         val unresolved = COCO_OBJECTS.filter { label ->
-            val result = resolve(CocoFinnish.displayName(label))
+            val result = resolve(CocoNames.displayName(label))
             result !is ObjectCommandResolver.ResolveResult.Activate || result.item != label
         }
         assertEquals("Finnish names that do not resolve back", emptyList<String>(), unresolved)
@@ -116,7 +115,7 @@ class CocoFinnishAliasTest {
     fun everyLabelHasAFinnishName() {
         // Frisbee and pizza are spelled the same in Finnish. Any other label
         // showing through untranslated means a missing row in the table.
-        val untranslated = COCO_OBJECTS.filter { CocoFinnish.displayName(it) == it }
+        val untranslated = COCO_OBJECTS.filter { CocoNames.displayName(it) == it }
         assertEquals(listOf("frisbee", "pizza"), untranslated)
     }
 }

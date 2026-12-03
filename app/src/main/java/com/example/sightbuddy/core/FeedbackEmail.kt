@@ -25,6 +25,20 @@ data class FeedbackDetails(
     val speechRecognition: String,
     val onDeviceChat: Boolean,
     val apiKeySaved: Boolean,
+    // Technical lines (issue #33), each already worded, "-" when the phone would not tell.
+    /** How the on-device AI loaded: GPU and times, why it did not start, or off. */
+    val localAi: String,
+    /** The GPU as its GL driver names it. */
+    val gpu: String,
+    val chip: String,
+    /** Total and available memory, and swap in use. */
+    val memory: String,
+    /** PowerManager's thermal status, 0 (none) to 6 (shutdown). */
+    val thermal: String,
+    /** How the app's last run ended, from Android's exit record. */
+    val lastExit: String,
+    /** The problems with the on-device AI counted in this version. */
+    val aiProblems: String,
 )
 
 /** The body of the email Settings' Send feedback opens. */
@@ -66,6 +80,13 @@ object FeedbackEmail {
                 R.string.feedback_detail_api_key,
                 word(if (d.apiKeySaved) R.string.feedback_value_yes else R.string.feedback_value_no),
             ),
+            line(R.string.feedback_detail_local_ai, d.localAi),
+            line(R.string.feedback_detail_gpu, d.gpu),
+            line(R.string.feedback_detail_chip, d.chip),
+            line(R.string.feedback_detail_memory, d.memory),
+            line(R.string.feedback_detail_thermal, d.thermal),
+            line(R.string.feedback_detail_last_exit, d.lastExit),
+            line(R.string.feedback_detail_ai_problems, d.aiProblems),
         )
         return "\n\n" + word(R.string.feedback_write_above) + "\n" + lines.joinToString("\n")
     }

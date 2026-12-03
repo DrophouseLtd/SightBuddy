@@ -354,11 +354,18 @@ class SettingsManager(context: Context) {
         prefs.edit().putBoolean(KEY_CLOUD_STT_ASKED, true).apply()
     }
 
-    /** The one-time hint about a missing voice (issue #26) has been shown. */
-    fun missingVoiceHintShown(): Boolean = prefs.getBoolean(KEY_MISSING_VOICE_HINT_SHOWN, false)
+    /** The hint about a missing voice (issue #26) has been shown for [language], a code. */
+    fun missingVoiceHintShown(language: String): Boolean =
+        language in prefs.getStringSet(KEY_MISSING_VOICE_HINTS_SHOWN, emptySet()).orEmpty()
 
-    fun markMissingVoiceHintShown() {
-        prefs.edit { putBoolean(KEY_MISSING_VOICE_HINT_SHOWN, true) }
+    fun markMissingVoiceHintShown(language: String) {
+        // A copy: the set SharedPreferences returns must not be changed.
+        val shown = prefs.getStringSet(KEY_MISSING_VOICE_HINTS_SHOWN, emptySet()).orEmpty() + language
+        prefs.edit {
+            putStringSet(KEY_MISSING_VOICE_HINTS_SHOWN, shown)
+            // Up to 2.4.4 the hint was shown once ever: that flag is no longer read.
+            remove(KEY_MISSING_VOICE_HINT_SHOWN_ONCE)
+        }
     }
 
     fun setSoundEffects(enabled: Boolean) {
@@ -511,7 +518,8 @@ class SettingsManager(context: Context) {
         private const val KEY_USE_LOCAL_STT_RETIRED = "use_local_stt"
         private const val KEY_USE_LOCAL_CHAT = "use_local_chat"
         private const val KEY_CLOUD_STT_ASKED = "cloud_stt_asked"
-        private const val KEY_MISSING_VOICE_HINT_SHOWN = "missing_voice_hint_shown"
+        private const val KEY_MISSING_VOICE_HINT_SHOWN_ONCE = "missing_voice_hint_shown"
+        private const val KEY_MISSING_VOICE_HINTS_SHOWN = "missing_voice_hints_shown"
         private const val KEY_STT_CHOICE = "stt_download_choice"
 
         const val STT_CHOICE_LATER = "later"

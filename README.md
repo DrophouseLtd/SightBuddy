@@ -31,7 +31,7 @@ Answers are spoken as they are written, sentence by sentence, so you don't wait 
 
 Every surface is built accessibility-first: TalkBack labels throughout, an option to speak through TalkBack in its own voice and speed, haptics, high-contrast light and dark themes, adjustable speech rate (1× to 3×), a feature bar you can swipe or tap, and per-feature show and hide. Text in another language is read with that language's voice. What the app says is written into the conversation too, so a screen reader can read it back.
 
-The interface is in English and Finnish. When the app's language differs from the phone's, TalkBack still reads the app's words in the app's language, and with the app in Finnish the on-device AI answers in Finnish. More languages are welcome: see the [open issues](../../issues).
+The interface is in English, Finnish and Polish. When the app's language differs from the phone's, TalkBack still reads the app's words in the app's language, and the AI answers in the app's language unless you ask for another. More languages are welcome: see the [open issues](../../issues).
 
 ## Install
 
@@ -53,13 +53,13 @@ Image chat and the AI answers in Text chat need one of two things. Everything el
 
 **On your phone.** Settings → Model library offers a model sized for your phone. Download it once and the answers come from the phone itself: no account, no key, no connection.
 
-**Or your own OpenAI key.** Answers come from OpenAI instead, billed to your account:
+**Or your own key, from OpenAI or OpenRouter.** Answers come from that service instead, billed to your account there. The app tells them apart by the key itself: OpenRouter keys start `sk-or-`.
 
-1. Create a key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys).
-2. **Set a hard limit** on your OpenAI account (Billing → Limits → "Set a monthly budget", and enable **Enforce hard limit**). A soft limit only emails you; a hard limit stops requests. Do this before you paste the key anywhere.
-3. In Sight Buddy: **Settings → OpenAI API key → paste → Save**.
+1. Create a key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) or [openrouter.ai/keys](https://openrouter.ai/keys).
+2. **Set a hard limit** before you paste the key anywhere. On OpenAI: Billing → Limits → "Set a monthly budget", and enable **Enforce hard limit** (a soft limit only emails you). On OpenRouter: give the key a credit limit when you create it, and buy only the credits you're prepared to spend.
+3. In Sight Buddy: **Settings → Advanced settings → API key (OpenAI or OpenRouter) → paste → Save**.
 
-**The key is yours to look after.** Sight Buddy stores it encrypted on your device (Android Keystore) and sends it only to OpenAI, but the account, the spending and the key's safety are between you and OpenAI. If that is not something you want to manage, skip it: the on-device model needs no key, and every other feature works without one.
+**The key is yours to look after.** Sight Buddy stores it encrypted on your device (Android Keystore) and sends it only to the service it belongs to, but the account, the spending and the key's safety are between you and that service. If that is not something you want to manage, skip it: the on-device model needs no key, and every other feature works without one.
 
 With both available, the **Use API** switch in Settings decides; with it off, or with no connection, the phone's own model answers. Remove the key any time and the phone's own model keeps working.
 
@@ -73,12 +73,14 @@ With both available, the **Use API** switch in Settings decides; with it off, or
 
 ## Privacy: what leaves the phone
 
-With a key saved, four things can go to OpenAI, and only at the moment you ask for them:
+With a key saved, four things can go to OpenAI, or to OpenRouter with an OpenRouter key, and only at the moment you ask for them:
 
 - **Image chat:** the captured photo and your question.
 - **Text chat:** the text read from your capture (not the image itself) and your question.
 - **Find objects:** the spoken phrase, *only* when the app can't match it to a known object locally. No image is sent.
-- **Speech recognition:** only if you switch on OpenAI transcription in Settings, the recorded audio.
+- **Speech recognition:** only with an OpenAI key, and only if you switch on OpenAI transcription in Settings, the recorded audio. It never goes to OpenRouter.
+
+OpenRouter passes each request on to a company that runs the model: for the OpenAI models the app uses, OpenAI or Microsoft Azure. The [privacy policy](https://www.drophouse.uk/products/sightbuddy/privacypolicy) has the details.
 
 **With no key saved, the app makes no AI requests at all.**
 
@@ -96,7 +98,7 @@ No analytics of ours, no ads, no accounts. The full policy is on the [app page](
 Sight Buddy started as a commercial project and ran as an open beta on Google Play. We decided it should not be a paid product, took the server down, and opened the source instead. It is still built and released: this is not an archive.
 
 - **No subscription and no ads, ever.** The app contains no billing code and no advertising SDKs, and the advertising-ID permissions are explicitly stripped from the manifest.
-- **Nothing runs through us.** There is no server of ours at all. The AI runs on your phone, or on your own OpenAI account if you choose that.
+- **Nothing runs through us.** There is no server of ours at all. The AI runs on your phone, or on your own OpenAI or OpenRouter account if you choose that.
 - **It's yours to fork.** MIT licensed.
 
 ## What's technically interesting here

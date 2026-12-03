@@ -11,6 +11,11 @@
         <exclude domain="external" path="." />
         <!-- The API key is encrypted with a key that never leaves this phone -->
         <exclude domain="sharedpref" path="sight_buddy_api.xml" />
+        <!-- This phone's GPU name and its problems with the on-device AI (#33):
+             they describe this phone only, and a restored record could show the
+             pop-up on another phone for a problem it never had. -->
+        <exclude domain="sharedpref" path="sight_buddy_gpu.xml" />
+        <exclude domain="sharedpref" path="sight_buddy_gemma_health.xml" />
     </cloud-backup>
     <device-transfer>
         <!-- Models are downloads (hundreds of MB to 2.6 GB, far over the backup quota) -->
@@ -20,5 +25,10 @@
         <exclude domain="external" path="." />
         <!-- The API key is encrypted with a key that never leaves this phone -->
         <exclude domain="sharedpref" path="sight_buddy_api.xml" />
+        <!-- This phone's GPU name and its problems with the on-device AI (#33):
+             they describe this phone only, and a restored record could show the
+             pop-up on another phone for a problem it never had. -->
+        <exclude domain="sharedpref" path="sight_buddy_gpu.xml" />
+        <exclude domain="sharedpref" path="sight_buddy_gemma_health.xml" />
     </device-transfer>
 </data-extraction-rules>
