@@ -9,7 +9,7 @@ You don't have to write code to help. Testing with a screen reader, reporting wh
 - **Report a bug or a confusing moment.** Use the issue templates. Say what you did, what you heard, and what you expected to hear.
 - **Pick up an issue.** Look for `good first issue` and `help wanted`. Comment on the issue before you start, so two people don't do the same work.
 - **Test with TalkBack.** If you use a screen reader daily, your reports are the most useful thing this project can get.
-- **Translate.** Strings live in `app/src/main/res/values/strings.xml`. Talk to us in an issue before adding a language: a language needs speech, text recognition and AI answers to work together, not only the buttons.
+- **Translate.** [Adding a language](docs/ADDING_A_LANGUAGE.md) is the whole job, step by step. Claim your language in issue #11 first.
 
 ## Building
 
@@ -52,9 +52,9 @@ These are not optional:
 
 ## Privacy rules
 
-Sight Buddy promises that nothing leaves the phone unless the user asks for it. So:
+Sight Buddy sends nothing off the phone that the privacy policy does not describe. So:
 
-- **No analytics, tracking or advertising SDKs.** Pull requests that add them will be closed.
+- **No new analytics, tracking or advertising SDKs.** Pull requests that add them will be closed.
 - **No new network calls** without discussing them in an issue first. Anything sent off the phone has to be described in the privacy policy before it ships.
 - **No logging of what the user said, read or saw** in release builds. Use `PrivateLog` for that.
 
